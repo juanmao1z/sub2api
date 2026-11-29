@@ -13,7 +13,7 @@ bash tools/upgrade-arm64.sh --merge
 
 Resolve conflicts deliberately. Preserve local custom behavior and intentional deletions. Confirm `backend/cmd/server/VERSION` matches `versionVerification.projectVersion` in `workspace.json`, run relevant tests, and commit the result. The script never guesses through semantic conflicts.
 
-The default source is the verified release tag, not moving `upstream/main`. Its peeled commit and original VERSION must match `workspace.json`. Official `v0.2.25` points to `348997267d756eab5729bb6b78a275a15d18796a`, while its VERSION file still says `0.2.24`. The workspace records that original value in `verifiedSourceVersionFile` and the custom release value `0.2.25` in `projectVersion`. Both build entry points use Go 1.27.4; production builds pass VERSION explicitly.
+The default source is the verified release tag, not moving `upstream/main`. Its peeled commit and original VERSION must match `workspace.json`. Official `v0.2.26` points to `9494105c7e350937a61bd78b3f913a5a10867f58`, while its VERSION file still says `0.2.25`. The workspace records that original value in `verifiedSourceVersionFile` and the custom release value `0.2.26` in `projectVersion`. Both build entry points use Go 1.27.4; production builds pass VERSION explicitly.
 
 ### v0.2.17 to v0.2.19 compatibility
 
@@ -58,6 +58,14 @@ No new SQL migration is introduced; the custom ledger stays at 312 files. Before
 The release upgrades `gorilla/websocket` (GO-2026-6278), adds request-scoped identity placeholders (`{{user_id}}`, `{{api_key_id}}`, `{{group_id}}`, `{{request_id}}`) for `apikey` account header overrides, supports optional upstream billing group name/notes synchronization and localized group metadata on `/v1/sub2api/billing?include=group`, applies administrator error-passthrough rules in OpenAI passthrough mode, and maps upstream overload failures on compact streams to retryable `server_is_overloaded`.
 
 The pinned console, `ultrafast_multiplier` channel-pricing passthrough and historical public pages remain byte-for-byte unchanged, including the removed homepage community dialog. Account updates from the pinned console omit `upstream_billing_group_sync_enabled`, which preserves existing database settings without overwriting account names or notes; new official UI controls for group sync, header-override variable hints and ops error response panels are not added. Outbound private-host socket pinning, strict CSP HTML cache generation checks, support tickets and leaderboard rewards remain intact. No mandatory production environment variable is added.
+
+### v0.2.25 to v0.2.26 compatibility
+
+No new SQL migration is introduced; the custom ledger stays at 312 files. Before switching production, take a fresh PostgreSQL backup, restore it into an isolated `restore_v0226_*` database, and run `TestV0226UpgradeProductionClone` to verify that repeated `ApplyMigrations` calls leave ledger checksums, row counts, users, groups, tickets, channel pricing, platform quotas and settings unchanged.
+
+Upstream `v0.2.26` fixes Chat/Responses/Anthropic protocol conversions and usage accounting (`response.incomplete` on Chat->Responses length truncation, retaining native Anthropic `message_start` `output_tokens`, sampling Claude usage on Chat/Responses bridges, preserving Gemini usage after empty metadata), switches Antigravity `QUOTA_EXHAUSTED` 429s immediately and returns 503/502 on pool-wide exhaustion, adds Kimi K3.1 Pro routing and reference pricing, adds `gateway.antigravity_gemini_omit_include_thoughts` (default false), adds channel `expose_response_model` (default false), and records image safety-system rejections in Risk Control without auto-banning.
+
+The pinned console, `ultrafast_multiplier` channel-pricing passthrough, and historical public pages remain byte-for-byte unchanged. New UI controls for `expose_response_model`, proxy exit IP, and account upstream error columns are not added to the fixed console; `expose_response_model` defaults to false and can be configured via admin API if needed. No mandatory production environment variable is added.
 
 ## 2. Create a release manifest
 
