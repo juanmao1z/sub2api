@@ -138,6 +138,7 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 		if canvasAsset {
 			c.Header("X-Frame-Options", "SAMEORIGIN")
 			finalPolicy = setCSPDirective(finalPolicy, "frame-ancestors", "'self'")
+			finalPolicy = setCSPDirective(finalPolicy, "media-src", "blob: https:")
 		} else {
 			c.Header("X-Frame-Options", "DENY")
 		}

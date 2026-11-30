@@ -84,7 +84,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   copyTree(path.join(baseDir, 'assets'), path.join(outputDir, 'assets'), copied);
   if (fs.existsSync(path.join(baseDir, 'canvas'))) copyTree(path.join(baseDir, 'canvas'), path.join(outputDir, 'canvas'), copied);
   // Owned source supplements missing pages without changing the pinned base.
-  const canvasFiles = ['index.html', 'canvas.js', 'canvas-core.mjs', 'canvas.css'];
+  const canvasFiles = ['index.html', 'canvas.js', 'canvas-core.mjs', 'canvas-store.mjs', 'canvas-api.mjs', 'canvas-md.mjs', 'canvas.css'];
   fs.mkdirSync(path.join(outputDir, 'canvas'), { recursive: true });
   for (const file of canvasFiles) fs.copyFileSync(path.join(root, 'canvas', file), path.join(outputDir, 'canvas', file));
   for (const file of ['usage-guide.js', 'usage-guide.css']) {

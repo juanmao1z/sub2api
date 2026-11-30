@@ -155,7 +155,7 @@ test('guide aliases and owned canvas application are published with matching dig
   assert.ok(entry.includes('path:"/usage-guide"'));
   assert.ok(entry.includes('"/custom/cc-switch-guide"'));
   assert.ok(entry.includes('import("./usage-guide.js")'));
-  for (const file of ['/canvas/index.html', '/canvas/canvas.js', '/canvas/canvas-core.mjs', '/canvas/canvas.css', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
+  for (const file of ['/canvas/index.html', '/canvas/canvas.js', '/canvas/canvas-core.mjs', '/canvas/canvas-store.mjs', '/canvas/canvas-api.mjs', '/canvas/canvas-md.mjs', '/canvas/canvas.css', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
     const asset = manifest.publishedAssets.find(item => item.file === file);
     assert.ok(asset, file);
     assert.equal(sha256(outputPath(file)), asset.sha256, file);

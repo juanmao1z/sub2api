@@ -11,32 +11,292 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <div class="brand"><span class="mark" aria-hidden="true">✳</span><strong data-i18n="title">Infinite Canvas</strong><span id="save-state" class="muted" role="status" aria-live="polite"></span></div>
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">✦</span>
+          <strong data-i18n="title">Infinite Canvas</strong>
+          <span id="save-state" class="muted" role="status" aria-live="polite"></span>
+        </div>
+        <div class="board-bar" aria-label="Workspace boards">
+          <select id="board-select" aria-label="Canvas board"></select>
+          <button id="board-new" type="button" title="New board" data-i18n-title="newBoard">+</button>
+          <button id="board-rename" type="button" title="Rename board" data-i18n-title="renameBoard">✎</button>
+          <button id="board-delete" type="button" title="Delete board" data-i18n-title="deleteBoard">✕</button>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="key-bar" aria-label="API Key and Group">
+          <select id="key-select" aria-label="Active API Key"></select>
+          <span id="group-badge" class="badge"></span>
+          <select id="switch-group-select" aria-label="Switch or create key for group"></select>
+        </div>
+      </div>
+
       <div class="toolbar" aria-label="Canvas tools">
         <button id="add-note" type="button" data-i18n="addNote">+ Note</button>
         <button id="add-text" type="button" data-i18n="addText">+ Text</button>
-        <div class="segment" role="group" aria-label="Interaction mode"><button id="mode-select" type="button" aria-pressed="true" data-i18n="select">Select</button><button id="mode-pan" type="button" aria-pressed="false" data-i18n="pan">Pan</button></div>
+        <button id="add-image" type="button" data-i18n="addImage">+ Image</button>
+        <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+        <div class="segment" role="group" aria-label="Interaction mode">
+          <button id="mode-select" type="button" aria-pressed="true" data-i18n="select">Select</button>
+          <button id="mode-pan" type="button" aria-pressed="false" data-i18n="pan">Pan</button>
+        </div>
+        <button id="undo" type="button" disabled title="Ctrl+Z">↶</button>
+        <button id="redo" type="button" disabled title="Ctrl+Y">↷</button>
+        <button id="fit-view" type="button" data-i18n="fit">Fit</button>
         <button id="delete" type="button" class="danger" disabled data-i18n="delete">Delete</button>
         <button id="export" type="button" data-i18n="export">Export</button>
         <button id="import" type="button" data-i18n="import">Import</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
       </div>
     </header>
+
     <main class="layout">
       <section class="canvas-shell" aria-label="Canvas workspace">
-        <div id="canvas" tabindex="0" aria-label="Canvas, arrow keys move selection; W A S D pan view"><div id="world"></div></div>
-        <div class="view-tools" role="group" aria-label="View controls">
-          <button type="button" data-shift="0,-80" aria-label="Pan up" title="Pan up">↑</button>
-          <div class="view-middle"><button type="button" data-shift="-80,0" aria-label="Pan left" title="Pan left">←</button><button id="home" type="button" aria-label="Center view" title="Center view">◎</button><button type="button" data-shift="80,0" aria-label="Pan right" title="Pan right">→</button></div>
-          <button type="button" data-shift="0,80" aria-label="Pan down" title="Pan down">↓</button>
+        <div id="canvas" tabindex="0" aria-label="Infinite canvas">
+          <div id="world">
+            <svg id="edge-layer" aria-hidden="true">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="edge-arrow"></path>
+                </marker>
+                <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" class="edge-arrow active"></path>
+                </marker>
+              </defs>
+              <g id="edges-group"></g>
+              <path id="wire-draft" class="wire-draft" hidden></path>
+            </svg>
+            <div id="node-layer"></div>
+          </div>
+          <div id="selection-box" hidden></div>
+          <div id="empty-hint" class="empty-hint" hidden>
+            <h3 data-i18n="emptyHintTitle">Start Creating on Infinite Canvas</h3>
+            <p data-i18n="emptyHintDesc">Add notes, paste/drop images, connect nodes with wires, and generate Chat, Images, or Videos.</p>
+          </div>
         </div>
-        <div class="zoom-tools" role="group" aria-label="Zoom controls"><button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button><output id="zoom-label">100%</output><button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button></div>
+
+        <div id="minimap" class="minimap" aria-label="Canvas minimap">
+          <canvas id="minimap-canvas" width="160" height="104"></canvas>
+        </div>
+
+        <div class="zoom-tools" role="group" aria-label="Zoom controls">
+          <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+          <output id="zoom-label">100%</output>
+          <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          <button id="home" type="button" aria-label="Reset view" title="Reset 100%">1:1</button>
+        </div>
       </section>
+
       <aside class="sidebar">
-        <section class="panel" aria-labelledby="editor-heading"><h2 id="editor-heading" data-i18n="editor">Selection</h2><p id="selection-empty" class="muted" data-i18n="empty">Select a node to edit it.</p><div id="editor" hidden><label for="node-text" data-i18n="content">Content</label><textarea id="node-text" maxlength="4000" rows="6"></textarea><div class="nudges" role="group" aria-label="Move selection"><button type="button" data-nudge="0,-20" aria-label="Move node up">↑</button><button type="button" data-nudge="-20,0" aria-label="Move node left">←</button><button type="button" data-nudge="20,0" aria-label="Move node right">→</button><button type="button" data-nudge="0,20" aria-label="Move node down">↓</button></div></div></section>
-        <section class="panel" aria-labelledby="generate-heading"><h2 id="generate-heading" data-i18n="generate">Generate</h2><label for="model" data-i18n="model">Model</label><div class="model-row"><select id="model" aria-label="Model"><option value="" data-i18n="loading">Loading models...</option></select><button id="reload-models" type="button" aria-label="Reload models" title="Reload models">↻</button></div><label for="kind" data-i18n="kind">Output</label><select id="kind"><option value="text" data-i18n="text">Text</option><option value="image" data-i18n="image">Image</option></select><label for="prompt" data-i18n="prompt">Prompt</label><textarea id="prompt" maxlength="4000" rows="4" aria-label="Prompt"></textarea><div class="actions"><button id="generate" type="button" class="primary" data-i18n="generateButton">Generate</button><button id="cancel" type="button" hidden data-i18n="cancel">Cancel</button><button id="retry" type="button" hidden data-i18n="retry">Retry</button></div><p id="request-status" role="status" aria-live="polite" class="muted"></p></section>
+        <section class="panel" aria-labelledby="generate-heading">
+          <div class="panel-head">
+            <h2 id="generate-heading" data-i18n="generate">AI Studio</h2>
+            <div class="kind-tabs" role="tablist">
+              <button type="button" class="kind-tab" data-kind="chat" aria-selected="true" data-i18n="kindChat">Chat</button>
+              <button type="button" class="kind-tab" data-kind="image" aria-selected="false" data-i18n="kindImage">Image</button>
+              <button type="button" class="kind-tab" data-kind="video" aria-selected="false" data-i18n="kindVideo">Video</button>
+            </div>
+          </div>
+
+          <label for="model" data-i18n="model">Model</label>
+          <div class="model-row">
+            <select id="model" aria-label="Model"><option value="" data-i18n="loading">Loading models...</option></select>
+            <button id="reload-models" type="button" aria-label="Reload models" title="Reload models">↻</button>
+          </div>
+          <input id="custom-model" type="text" placeholder="Custom model ID (optional)" data-i18n-placeholder="customModelPlaceholder">
+
+          <div id="capability-warning" class="warning-box" hidden></div>
+
+          <div class="context-box">
+            <div class="context-head">
+              <span class="label-inline" data-i18n="upstreamContext">Context</span>
+              <label class="checkbox-inline"><input id="use-selected-context" type="checkbox" checked><span data-i18n="includeSelected">Include selected</span></label>
+            </div>
+            <div id="context-chips" class="context-chips"></div>
+          </div>
+
+          <label for="prompt" data-i18n="prompt">Prompt</label>
+          <textarea id="prompt" maxlength="50000" rows="4" placeholder="Describe what to create or ask..." data-i18n-placeholder="promptPlaceholder"></textarea>
+
+          <details id="params-details" class="params-details">
+            <summary data-i18n="advancedParams">Parameters</summary>
+            <div id="params-chat" class="params-grid">
+              <label for="system-prompt" data-i18n="systemPrompt">System Prompt</label>
+              <textarea id="system-prompt" maxlength="8000" rows="2"></textarea>
+              <div class="two-col">
+                <div>
+                  <label for="temperature" data-i18n="temperature">Temperature</label>
+                  <input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7">
+                </div>
+                <div>
+                  <label for="chat-target" data-i18n="outputTarget">Target</label>
+                  <select id="chat-target">
+                    <option value="new" data-i18n="targetNew">New node</option>
+                    <option value="replace" data-i18n="targetReplace">Update selected</option>
+                  </select>
+                </div>
+              </div>
+              <label class="checkbox-inline"><input id="stream-toggle" type="checkbox" checked><span data-i18n="streamOutput">Stream SSE output</span></label>
+            </div>
+
+            <div id="params-image" class="params-grid" hidden>
+              <div class="two-col">
+                <div>
+                  <label for="img-size" data-i18n="imageSize">Size</label>
+                  <select id="img-size">
+                    <option value="auto">auto</option>
+                    <option value="1024x1024">1024×1024</option>
+                    <option value="1536x1024">1536×1024</option>
+                    <option value="1024x1536">1024×1536</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="img-quality" data-i18n="imageQuality">Quality</label>
+                  <select id="img-quality">
+                    <option value="auto">auto</option>
+                    <option value="low">low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                  </select>
+                </div>
+              </div>
+              <div class="two-col">
+                <div>
+                  <label for="img-aspect" data-i18n="aspectRatio">Aspect (Grok)</label>
+                  <select id="img-aspect">
+                    <option value="">auto</option>
+                    <option value="1:1">1:1</option>
+                    <option value="16:9">16:9</option>
+                    <option value="9:16">9:16</option>
+                    <option value="4:3">4:3</option>
+                    <option value="3:4">3:4</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="img-n" data-i18n="imageCount">Count (n)</label>
+                  <select id="img-n">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="img-resolution" data-i18n="imageResolution">Resolution (Grok)</label>
+                <select id="img-resolution">
+                  <option value="">default</option>
+                  <option value="1k">1k</option>
+                  <option value="2k">2k</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="params-video" class="params-grid" hidden>
+              <div class="two-col">
+                <div>
+                  <label for="vid-duration" data-i18n="videoDuration">Duration (s)</label>
+                  <select id="vid-duration">
+                    <option value="5">5s</option>
+                    <option value="8">8s</option>
+                    <option value="10">10s</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="vid-resolution" data-i18n="videoResolution">Resolution</label>
+                  <select id="vid-resolution">
+                    <option value="480p">480p</option>
+                    <option value="720p">720p</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label for="vid-aspect" data-i18n="aspectRatio">Aspect Ratio</label>
+                <select id="vid-aspect">
+                  <option value="16:9">16:9</option>
+                  <option value="9:16">9:16</option>
+                  <option value="1:1">1:1</option>
+                  <option value="4:3">4:3</option>
+                  <option value="3:4">3:4</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button id="generate" type="button" class="primary" data-i18n="generateButton">Generate</button>
+            <button id="cancel" type="button" hidden data-i18n="cancel">Stop</button>
+            <button id="retry" type="button" hidden data-i18n="retry">Retry</button>
+          </div>
+          <p id="request-status" role="status" aria-live="polite" class="muted"></p>
+        </section>
+
+        <section class="panel" aria-labelledby="editor-heading">
+          <div class="panel-head">
+            <h2 id="editor-heading" data-i18n="editor">Inspector</h2>
+            <span id="selection-count" class="muted"></span>
+          </div>
+          <p id="selection-empty" class="muted" data-i18n="empty">Select a node or wire to inspect, edit, or connect.</p>
+
+          <div id="editor" hidden>
+            <label for="node-title" data-i18n="nodeTitle">Title</label>
+            <input id="node-title" type="text" maxlength="160">
+
+            <div id="color-row" class="color-row" hidden>
+              <span class="label-inline" data-i18n="noteColor">Color</span>
+              <div class="color-dots">
+                <button type="button" class="color-dot" data-color="amber" aria-label="Amber"></button>
+                <button type="button" class="color-dot" data-color="sky" aria-label="Sky"></button>
+                <button type="button" class="color-dot" data-color="emerald" aria-label="Emerald"></button>
+                <button type="button" class="color-dot" data-color="violet" aria-label="Violet"></button>
+                <button type="button" class="color-dot" data-color="rose" aria-label="Rose"></button>
+              </div>
+            </div>
+
+            <label for="node-text" data-i18n="content">Content / Prompt</label>
+            <textarea id="node-text" maxlength="50000" rows="5"></textarea>
+
+            <div id="node-connections" class="connections-list"></div>
+
+            <div class="inspector-actions">
+              <button id="node-spawn" type="button" data-i18n="spawnChild">+ Next Step</button>
+              <button id="node-expand" type="button" data-i18n="expand">Preview</button>
+              <button id="node-duplicate" type="button" data-i18n="duplicate">Duplicate</button>
+              <button id="node-download" type="button" hidden data-i18n="download">Download</button>
+            </div>
+          </div>
+
+          <div id="multi-editor" hidden>
+            <div class="inspector-actions">
+              <button id="align-left" type="button" data-i18n="alignLeft">Align Left</button>
+              <button id="align-top" type="button" data-i18n="alignTop">Align Top</button>
+              <button id="arrange-row" type="button" data-i18n="arrangeRow">Tidy Row</button>
+            </div>
+          </div>
+
+          <div id="edge-editor" hidden>
+            <p id="edge-summary" class="muted"></p>
+            <button id="edge-delete" type="button" class="danger" data-i18n="disconnect">Disconnect Wire</button>
+          </div>
+        </section>
       </aside>
     </main>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <strong id="modal-title">Preview</strong>
+        <div class="modal-actions">
+          <button id="modal-copy" type="button" data-i18n="copy">Copy</button>
+          <button id="modal-download" type="button" hidden data-i18n="download">Download</button>
+          <button id="modal-close" type="button" aria-label="Close">✕</button>
+        </div>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
   </div>
 </body>
 </html>
