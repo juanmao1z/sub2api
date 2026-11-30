@@ -9,6 +9,7 @@
     "apps/web/src/router.tsx: set createBrowserRouter basename from import.meta.env.BASE_URL",
     "packages/workbench/src/lib/model-utils.ts & icon/sponsor callers: resolve root-relative /icons, /sponsors, /agents paths via BASE_URL",
     "packages/workbench/src/stores/use-config-store.ts: strip theme and lang params when auto-importing channel URL",
-    "packages/model-runtime/src/channels.ts: merge gpt-image-* and grok-imagine-* presets for OpenAI/Grok groups when /v1/models omits them"
+    "packages/model-runtime/src/channels.ts: merge gpt-image-* and grok-imagine-* presets for OpenAI/Grok groups when /v1/models omits them",
+    "packages/workbench/src/components/layout/config-channels.tsx & channel-editor-panel.tsx: remove third-party sponsor channel ads and public/sponsors logos"
   ]
 }
