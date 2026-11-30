@@ -10,7 +10,11 @@ import (
 
 // Vite emits content-hashed filenames under assets/, so the backend can apply
 // immutable caching without relying on a reverse proxy to classify paths.
-const staticAssetsCacheControl = "public, max-age=31536000, immutable"
+const (
+	staticAssetsCacheControl = "public, max-age=31536000, immutable"
+	canvasNoCacheControl     = "no-cache, must-revalidate"
+	canvasCDNCacheControl    = "no-store"
+)
 
 // isFingerprintedEmbeddedAssetPath reports whether a cleaned URL path refers to
 // a Vite asset whose filename contains the default eight-character build hash.
@@ -47,11 +51,20 @@ func isFingerprintedEmbeddedAssetPath(cleanPath string) bool {
 	return true
 }
 
-// applyStaticAssetCacheHeaders sets Cache-Control for long-cacheable static paths.
+// applyStaticAssetCacheHeaders sets Cache-Control for long-cacheable static paths
+// and disables browser/CDN caching for unhashed embedded /canvas/ resources.
 // index.html / SPA routes must keep no-cache and are not handled here.
 func applyStaticAssetCacheHeaders(header http.Header, cleanPath string) {
-	if header == nil || !isFingerprintedEmbeddedAssetPath(cleanPath) {
+	if header == nil {
 		return
 	}
-	header.Set("Cache-Control", staticAssetsCacheControl)
+	normalized := strings.TrimPrefix(cleanPath, "/")
+	if isFingerprintedEmbeddedAssetPath(normalized) {
+		header.Set("Cache-Control", staticAssetsCacheControl)
+		return
+	}
+	if normalized == "canvas" || strings.HasPrefix(normalized, "canvas/") {
+		header.Set("Cache-Control", canvasNoCacheControl)
+		header.Set("CDN-Cache-Control", canvasCDNCacheControl)
+	}
 }

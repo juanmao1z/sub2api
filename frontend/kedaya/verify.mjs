@@ -82,11 +82,12 @@ test('generated shell is valid and has no review-only session bootstrap', () => 
 });
 
 test('compiled lazy imports resolve inside the release directory', () => {
-  for (const asset of manifest.publishedAssets.filter(item => item.file.endsWith('.js'))) {
+  for (const asset of manifest.publishedAssets.filter(item => item.file.endsWith('.js') || item.file.endsWith('.mjs'))) {
     const sourcePath = outputPath(asset.file);
     const source = fs.readFileSync(sourcePath, 'utf8');
     for (const match of source.matchAll(/(?:from\s*|import\s*\()(["'])(\.[^"']+)\1/g)) {
-      assert.ok(fs.existsSync(path.resolve(path.dirname(sourcePath), match[2])), `${asset.file} -> ${match[2]}`);
+      const targetRel = match[2].split('?')[0];
+      assert.ok(fs.existsSync(path.resolve(path.dirname(sourcePath), targetRel)), `${asset.file} -> ${match[2]}`);
     }
   }
   assert.ok(fs.existsSync(outputPath(`${manifest.releasePrefix}/bootstrap.js`)));
@@ -161,7 +162,10 @@ test('guide aliases and owned canvas application are published with matching dig
     assert.equal(sha256(outputPath(file)), asset.sha256, file);
   }
   const canvas = fs.readFileSync(outputPath('/canvas/index.html'), 'utf8');
-  assert.ok(canvas.includes('src="./canvas.js"'));
+  assert.match(canvas, /href="\.\/canvas\.css\?v=[a-f0-9]{12}"/);
+  assert.match(canvas, /src="\.\/canvas\.js\?v=[a-f0-9]{12}"/);
+  const canvasEntry = fs.readFileSync(outputPath('/canvas/canvas.js'), 'utf8');
+  assert.match(canvasEntry, /from ['"]\.\/canvas-core\.mjs\?v=[a-f0-9]{12}['"]/);
   assert.ok(!canvas.includes('/bootstrap.js'));
 });
 

@@ -85,8 +85,28 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   if (fs.existsSync(path.join(baseDir, 'canvas'))) copyTree(path.join(baseDir, 'canvas'), path.join(outputDir, 'canvas'), copied);
   // Owned source supplements missing pages without changing the pinned base.
   const canvasFiles = ['index.html', 'canvas.js', 'canvas-core.mjs', 'canvas-store.mjs', 'canvas-api.mjs', 'canvas-md.mjs', 'canvas.css'];
+  const canvasDigest = createHash('sha256')
+    .update(canvasFiles.map(file => hash(path.join(root, 'canvas', file))).join(''))
+    .digest('hex').slice(0, 12);
   fs.mkdirSync(path.join(outputDir, 'canvas'), { recursive: true });
   for (const file of canvasFiles) fs.copyFileSync(path.join(root, 'canvas', file), path.join(outputDir, 'canvas', file));
+  const canvasHtmlPath = path.join(outputDir, 'canvas', 'index.html');
+  fs.writeFileSync(
+    canvasHtmlPath,
+    fs.readFileSync(canvasHtmlPath, 'utf8')
+      .replace('href="./canvas.css"', `href="./canvas.css?v=${canvasDigest}"`)
+      .replace('src="./canvas.js"', `src="./canvas.js?v=${canvasDigest}"`),
+    'utf8',
+  );
+  const canvasModuleFiles = new Set(canvasFiles.filter(file => file.endsWith('.js') || file.endsWith('.mjs')));
+  for (const file of canvasModuleFiles) {
+    const filePath = path.join(outputDir, 'canvas', file);
+    const rewritten = fs.readFileSync(filePath, 'utf8').replace(
+      /((?:from\s*|import\s*\()(["']))\.\/([^"'?]+\.(?:js|mjs))\2/g,
+      (full, prefix, quote, target) => canvasModuleFiles.has(target) ? `${prefix}./${target}?v=${canvasDigest}${quote}` : full,
+    );
+    fs.writeFileSync(filePath, rewritten, 'utf8');
+  }
   for (const file of ['usage-guide.js', 'usage-guide.css']) {
     const source = path.join(root, 'runtime', file);
     if (!fs.existsSync(source)) throw new Error(`Missing guide source: ${file}`);
