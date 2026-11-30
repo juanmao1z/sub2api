@@ -680,17 +680,37 @@ function renderAll() {
   renderMinimap();
 }
 
+function findFreePosition(prefX, prefY, w, h) {
+  let x = Math.round(prefX);
+  let y = Math.round(prefY);
+  const pad = 28;
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const overlaps = doc.nodes.some(n =>
+      x < n.x + n.w + pad &&
+      x + w + pad > n.x &&
+      y < n.y + n.h + pad &&
+      y + h + pad > n.y
+    );
+    if (!overlaps) return { x, y };
+    y += Math.max(120, Math.round(h * 0.65) + pad);
+  }
+  return { x: x + 40, y };
+}
+
 function addNode({ type, x, y, w, h, title = '', text = '', color = 'amber', src, mediaId, mimeType, status = 'done', requestId, meta, connectFromIds = [] }) {
   if (doc.nodes.length >= MAX_NODES) throw new Error(`Maximum ${MAX_NODES} nodes`);
-  const cx = Math.round((canvasEl.clientWidth / 2 - doc.view.x) / doc.view.scale - (w || 280) / 2);
-  const cy = Math.round((canvasEl.clientHeight / 2 - doc.view.y) / doc.view.scale - (h || 150) / 2);
+  const nodeW = w || (type === 'image' || type === 'video' ? 300 : 280);
+  const nodeH = h || (type === 'image' || type === 'video' ? 280 : 160);
+  const defaultX = Math.round((canvasEl.clientWidth / 2 - doc.view.x) / doc.view.scale - nodeW / 2);
+  const defaultY = Math.round((canvasEl.clientHeight / 2 - doc.view.y) / doc.view.scale - nodeH / 2);
+  const placed = findFreePosition(Number.isFinite(x) ? x : defaultX, Number.isFinite(y) ? y : defaultY, nodeW, nodeH);
   const node = {
     id: crypto.randomUUID(),
     type,
-    x: Number.isFinite(x) ? Math.round(x) : cx,
-    y: Number.isFinite(y) ? Math.round(y) : cy,
-    w: w || (type === 'image' || type === 'video' ? 300 : 280),
-    h: h || (type === 'image' || type === 'video' ? 280 : 160),
+    x: placed.x,
+    y: placed.y,
+    w: nodeW,
+    h: nodeH,
     title,
     text,
     color: type === 'note' ? color : 'default',
@@ -711,7 +731,7 @@ function addNode({ type, x, y, w, h, title = '', text = '', color = 'amber', src
   doc = validateDocument(doc, api ? api.getSecrets() : [], location.origin);
   selectedIds = new Set([node.id]);
   selectedEdgeId = null;
-  return node;
+  return doc.nodes.find(n => n.id === node.id) || node;
 }
 
 function fitView() {
@@ -909,6 +929,8 @@ async function handleGenerate() {
         targetNode.text = '';
         targetNode.meta = { ...(targetNode.meta || {}), model, kind: 'chat' };
       }
+      const targetNodeId = targetNode.id;
+      const liveTargetNode = () => doc.nodes.find(n => n.id === targetNodeId);
       renderAll();
 
       let lastPaint = 0;
@@ -919,17 +941,22 @@ async function handleGenerate() {
         stream: $('stream-toggle').checked,
         signal: controller.signal,
         onDelta: (text) => {
-          targetNode.text = text.slice(0, 50000);
+          const live = liveTargetNode();
+          if (!live) return;
+          live.text = text.slice(0, 50000);
           const now = performance.now();
           if (now - lastPaint > 60) {
             lastPaint = now;
-            const el = nodeEls.get(targetNode.id);
-            if (el) updateNodeElement(el, targetNode);
+            const el = nodeEls.get(live.id);
+            if (el) updateNodeElement(el, live);
           }
         },
       });
-      targetNode.text = res.text.slice(0, 50000);
-      targetNode.status = 'done';
+      const finalNode = liveTargetNode();
+      if (finalNode) {
+        finalNode.text = res.text.slice(0, 50000);
+        finalNode.status = 'done';
+      }
       renderAll();
       queueSave();
       setStatus(t.ready);
@@ -1012,6 +1039,8 @@ async function handleGenerate() {
         meta: { model, kind: 'video', duration: Number($('vid-duration').value) || 5, resolution: $('vid-resolution').value },
         connectFromIds,
       });
+      const videoNodeId = videoNode.id;
+      const liveVideoNode = () => doc.nodes.find(n => n.id === videoNodeId);
       renderAll();
       queueSave();
 
@@ -1023,15 +1052,21 @@ async function handleGenerate() {
         });
         const mediaId = crypto.randomUUID();
         await store.saveMedia(mediaId, blob, mimeType);
-        videoNode.mediaId = mediaId;
-        videoNode.mimeType = mimeType;
-        videoNode.status = 'done';
+        const live = liveVideoNode();
+        if (live) {
+          live.mediaId = mediaId;
+          live.mimeType = mimeType;
+          live.status = 'done';
+        }
         renderAll();
         queueSave();
         setStatus(t.ready);
       } catch (pollErr) {
-        videoNode.status = 'error';
-        videoNode.meta = { ...(videoNode.meta || {}), error: pollErr.message };
+        const live = liveVideoNode();
+        if (live) {
+          live.status = 'error';
+          live.meta = { ...(live.meta || {}), error: pollErr.message };
+        }
         renderAll();
         queueSave();
         throw pollErr;
