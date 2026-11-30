@@ -82,7 +82,7 @@ test('generated shell is valid and has no review-only session bootstrap', () => 
 });
 
 test('compiled lazy imports resolve inside the release directory', () => {
-  for (const asset of manifest.publishedAssets.filter(item => item.file.endsWith('.js') || item.file.endsWith('.mjs'))) {
+  for (const asset of manifest.publishedAssets.filter(item => item.file.startsWith(`${manifest.releasePrefix}/`) && item.file.endsWith('.js'))) {
     const sourcePath = outputPath(asset.file);
     const source = fs.readFileSync(sourcePath, 'utf8');
     for (const match of source.matchAll(/(?:from\s*|import\s*\()(["'])(\.[^"']+)\1/g)) {
@@ -156,16 +156,24 @@ test('guide aliases and owned canvas application are published with matching dig
   assert.ok(entry.includes('path:"/usage-guide"'));
   assert.ok(entry.includes('"/custom/cc-switch-guide"'));
   assert.ok(entry.includes('import("./usage-guide.js")'));
-  for (const file of ['/canvas/index.html', '/canvas/canvas.js', '/canvas/canvas-core.mjs', '/canvas/canvas-store.mjs', '/canvas/canvas-api.mjs', '/canvas/canvas-md.mjs', '/canvas/canvas.css', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
-    const asset = manifest.publishedAssets.find(item => item.file === file);
-    assert.ok(asset, file);
-    assert.equal(sha256(outputPath(file)), asset.sha256, file);
+  const canvasAssets = manifest.publishedAssets.filter(item => item.file.startsWith('/canvas/'));
+  assert.ok(canvasAssets.length > 0, 'published /canvas/ assets must not be empty');
+  for (const required of ['/canvas/index.html', '/canvas/config.js', '/canvas/theme-init.js', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
+    const asset = manifest.publishedAssets.find(item => item.file === required);
+    assert.ok(asset, required);
+    assert.equal(sha256(outputPath(required)), asset.sha256, required);
+  }
+  for (const asset of canvasAssets) {
+    assert.ok(fs.existsSync(outputPath(asset.file)), asset.file);
+    assert.equal(sha256(outputPath(asset.file)), asset.sha256, asset.file);
   }
   const canvas = fs.readFileSync(outputPath('/canvas/index.html'), 'utf8');
-  assert.match(canvas, /href="\.\/canvas\.css\?v=[a-f0-9]{12}"/);
-  assert.match(canvas, /src="\.\/canvas\.js\?v=[a-f0-9]{12}"/);
-  const canvasEntry = fs.readFileSync(outputPath('/canvas/canvas.js'), 'utf8');
-  assert.match(canvasEntry, /from ['"]\.\/canvas-core\.mjs\?v=[a-f0-9]{12}['"]/);
+  assert.ok(canvas.includes('src="/canvas/config.js"'));
+  assert.ok(canvas.includes('src="/canvas/theme-init.js"'));
+  const moduleEntry = canvas.match(/src="(\/canvas\/assets\/[^"]+\.js)"/);
+  assert.ok(moduleEntry, 'canvas module entry script missing');
+  assert.ok(fs.existsSync(outputPath(moduleEntry[1])), moduleEntry[1]);
+  assert.doesNotMatch(canvas, /<script(?![^>]*\bsrc=)[^>]*>/i);
   assert.ok(!canvas.includes('/bootstrap.js'));
 });
 

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -102,8 +103,11 @@ func (s *FrontendServer) Middleware() gin.HandlerFunc {
 			cleanPath = "index.html"
 		}
 
-		// For index.html or SPA routes, serve with injected settings
+		// For index.html or SPA routes, serve canvas SPA shell under /canvas/* or root settings HTML
 		if cleanPath == "index.html" || !s.fileExists(cleanPath) {
+			if serveCanvasSPAFallback(c, s.distFS, cleanPath) {
+				return
+			}
 			s.serveIndexHTML(c)
 			return
 		}
@@ -361,8 +365,34 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 			return
 		}
 
+		if serveCanvasSPAFallback(c, distFS, cleanPath) {
+			return
+		}
+
 		serveIndexHTML(c, distFS)
 	}
+}
+
+func serveCanvasSPAFallback(c *gin.Context, distFS fs.FS, cleanPath string) bool {
+	normalized := strings.TrimPrefix(cleanPath, "/")
+	if normalized != "canvas" && !strings.HasPrefix(normalized, "canvas/") {
+		return false
+	}
+	if strings.HasPrefix(normalized, "canvas/assets/") || pathpkg.Ext(normalized) != "" {
+		c.Status(http.StatusNotFound)
+		c.Abort()
+		return true
+	}
+	htmlBytes, err := fs.ReadFile(distFS, "canvas/index.html")
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		c.Abort()
+		return true
+	}
+	applyStaticAssetCacheHeaders(c.Writer.Header(), "canvas/index.html")
+	c.Data(http.StatusOK, "text/html; charset=utf-8", htmlBytes)
+	c.Abort()
+	return true
 }
 
 // tryServeOverrideFile is a standalone version of tryServeOverride for legacy usage.

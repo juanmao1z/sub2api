@@ -138,7 +138,17 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 		if canvasAsset {
 			c.Header("X-Frame-Options", "SAMEORIGIN")
 			finalPolicy = setCSPDirective(finalPolicy, "frame-ancestors", "'self'")
-			finalPolicy = setCSPDirective(finalPolicy, "media-src", "blob: https:")
+			finalPolicy = setCSPDirective(finalPolicy, "media-src", "'self' blob: data: https:")
+			for _, value := range []string{"'unsafe-eval'", "blob:"} {
+				if !directiveHasValue(finalPolicy, "script-src", value) {
+					finalPolicy = addToDirective(finalPolicy, "script-src", value)
+				}
+			}
+			for _, value := range []string{"blob:", "data:"} {
+				if !directiveHasValue(finalPolicy, "connect-src", value) {
+					finalPolicy = addToDirective(finalPolicy, "connect-src", value)
+				}
+			}
 		} else {
 			c.Header("X-Frame-Options", "DENY")
 		}
@@ -257,8 +267,8 @@ func cspDirectiveEnd(policy, directive string) (int, bool) {
 }
 
 func newCSPDirective(directive, value string) string {
-	if value == "'self'" {
-		return directive + " 'self';"
+	if value == "'self'" || strings.HasPrefix(value, "'self' ") {
+		return directive + " " + value + ";"
 	}
 	return directive + " 'self' " + value + ";"
 }

@@ -1,0 +1,14 @@
+{
+  "repo": "https://github.com/basketikun/infinite-canvas",
+  "tag": "v1.0.0",
+  "commit": "d916904c13664d4492c85a2c28f3b4f137187d16",
+  "base": "/canvas/",
+  "patches": [
+    "apps/web/index.html: use %BASE_URL% and externalize theme-init.js",
+    "packages/workbench/public/theme-init.js: seed infinite-canvas-v1:theme_store from ?theme=light|dark without inline script",
+    "apps/web/src/router.tsx: set createBrowserRouter basename from import.meta.env.BASE_URL",
+    "packages/workbench/src/lib/model-utils.ts & icon/sponsor callers: resolve root-relative /icons, /sponsors, /agents paths via BASE_URL",
+    "packages/workbench/src/stores/use-config-store.ts: strip theme and lang params when auto-importing channel URL",
+    "packages/model-runtime/src/channels.ts: merge gpt-image-* and grok-imagine-* presets for OpenAI/Grok groups when /v1/models omits them"
+  ]
+}

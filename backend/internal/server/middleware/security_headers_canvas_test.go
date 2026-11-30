@@ -25,7 +25,11 @@ func TestSecurityHeadersCanvasAllowsSameOriginFrameAndBlobMedia(t *testing.T) {
 	require.Equal(t, "SAMEORIGIN", canvasW.Header().Get("X-Frame-Options"))
 	canvasCSP := canvasW.Header().Get("Content-Security-Policy")
 	require.Contains(t, canvasCSP, "frame-ancestors 'self'")
-	require.Contains(t, canvasCSP, "media-src 'self' blob: https:")
+	require.Contains(t, canvasCSP, "media-src 'self' blob: data: https:")
+	require.Contains(t, canvasCSP, "'unsafe-eval'")
+	require.Contains(t, canvasCSP, "connect-src")
+	require.Contains(t, canvasCSP, "blob:")
+	require.Contains(t, canvasCSP, "data:")
 
 	dashW := httptest.NewRecorder()
 	r.ServeHTTP(dashW, httptest.NewRequest(http.MethodGet, "/dashboard", nil))
@@ -34,4 +38,5 @@ func TestSecurityHeadersCanvasAllowsSameOriginFrameAndBlobMedia(t *testing.T) {
 	dashCSP := dashW.Header().Get("Content-Security-Policy")
 	require.Contains(t, dashCSP, "frame-ancestors 'none'")
 	require.NotContains(t, dashCSP, "media-src")
+	require.NotContains(t, dashCSP, "'unsafe-eval'")
 }
