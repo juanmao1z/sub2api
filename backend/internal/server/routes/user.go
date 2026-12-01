@@ -87,6 +87,11 @@ func RegisterUserRoutes(
 				passkeys.PATCH("/:id", h.Passkey.Rename)
 				passkeys.DELETE("/:id", h.Passkey.Delete)
 			}
+
+			security := user.Group("/security")
+			{
+				security.GET("/verification-factors", h.User.GetSecurityVerificationFactors)
+			}
 		}
 
 		// API Key管理

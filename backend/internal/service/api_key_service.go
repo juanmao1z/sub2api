@@ -65,6 +65,7 @@ const (
 // 若编辑 Key 时无条件整行回写，并发累计的配额与限流计数就会被旧快照覆盖。
 // 因此调用方必须显式声明要改的列。
 type APIKeyUpdateFields struct {
+	Key       bool
 	Name      bool
 	Status    bool
 	Quota     bool
@@ -250,6 +251,7 @@ type UpdateAPIKeyRequest struct {
 	RateLimit1d         *float64 `json:"rate_limit_1d"`
 	RateLimit7d         *float64 `json:"rate_limit_7d"`
 	ResetRateLimitUsage *bool    `json:"reset_rate_limit_usage"` // Reset all usage counters to 0
+	RegenerateKey       bool     `json:"regenerate_key"`         // Rotate API key secret
 }
 
 func validateAPIKeyLimit(v float64) error {
@@ -392,9 +394,9 @@ func (s *APIKeyService) GenerateKey() (string, error) {
 	}
 
 	// 转换为十六进制字符串并添加前缀
-	prefix := s.cfg.Default.APIKeyPrefix
-	if prefix == "" {
-		prefix = "sk-"
+	prefix := "sk-"
+	if s.cfg != nil && s.cfg.Default.APIKeyPrefix != "" {
+		prefix = s.cfg.Default.APIKeyPrefix
 	}
 
 	key := prefix + hex.EncodeToString(bytes)
@@ -826,6 +828,16 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 	// 下面若干分支会顺带把 Status 改回 active（配额扩容、清除过期等），
 	// 所以用原始值比对来决定是否写 status，而不是只看 req.Status。
 	originalStatus := apiKey.Status
+	oldKey := apiKey.Key
+
+	if req.RegenerateKey {
+		newKey, err := s.GenerateKey()
+		if err != nil {
+			return nil, fmt.Errorf("generate key: %w", err)
+		}
+		apiKey.Key = newKey
+		fields.Key = true
+	}
 
 	// 更新字段
 	if req.Name != nil {
@@ -934,6 +946,9 @@ func (s *APIKeyService) Update(ctx context.Context, id int64, userID int64, req 
 		return nil, fmt.Errorf("update api key: %w", err)
 	}
 
+	if req.RegenerateKey && oldKey != "" && oldKey != apiKey.Key {
+		s.InvalidateAuthCacheByKey(ctx, oldKey)
+	}
 	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
 	s.compileAPIKeyIPRules(apiKey)
 

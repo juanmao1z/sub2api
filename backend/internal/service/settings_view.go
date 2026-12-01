@@ -421,6 +421,18 @@ type PublicSettings struct {
 
 	// 允许终端用户在用量页查看自己的失败请求
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	// v2.4.19 theme defaults & fail-closed module toggles
+	ThemePrimary                       string  `json:"theme_primary"`
+	ThemeNeutral                       string  `json:"theme_neutral"`
+	ThemeRadius                        float64 `json:"theme_radius"`
+	ThemeFont                          string  `json:"theme_font"`
+	ThemeDefaultMode                   string  `json:"theme_default_mode"`
+	CryptoEnabled                      bool    `json:"crypto_enabled"`
+	TeamsEnabled                       bool    `json:"teams_enabled"`
+	SubsiteSelfApplyEnabled            bool    `json:"subsite_self_apply_enabled"`
+	RegistrationEmailAliasBlockEnabled bool    `json:"registration_email_alias_block_enabled"`
+	ServiceQuotaEnabled                bool    `json:"service_quota_enabled"`
 }
 
 type LoginAgreementDocument struct {

@@ -1,9 +1,9 @@
-/** @file @brief Keep restored public pages and the current console in separate documents. */
+/** @file @brief Keep unified console navigation local and remap captured production origins. */
 
-/** @brief Only the original landing and login routes use the native public entry. */
+/** @brief All routes resolve to the unified v2.4.19 Nuxt UI runtime. */
 export function runtimeForPath(pathname = '/') {
-  const path = pathname.replace(/\/+$/, '') || '/';
-  return ['/', '/home', '/login'].includes(path) ? 'native' : 'review';
+  void pathname;
+  return 'review';
 }
 
 /** @brief Reload at runtime boundaries so global CSS and application state cannot leak. */

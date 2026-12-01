@@ -9,10 +9,10 @@ import {
   d as defineComponent,
   r as ref,
   o as onMounted,
-  N as onBeforeUnmount,
+  aa as onBeforeUnmount,
   n as nextTick,
-} from './vendor-vue-B3zOfik3.js';
-import { _ as AppLayout } from './AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js';
+} from './vendor-vue-Dtyh2cVH.js';
+import { x as AppLayout } from './index-gnmxfJ34.js';
 
 const STYLE_URL = new URL('./usage-guide.css', import.meta.url).href;
 const SECTIONS = [

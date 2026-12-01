@@ -378,6 +378,17 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+
+		ThemePrimary:                       "black",
+		ThemeNeutral:                       "neutral",
+		ThemeRadius:                        0.5,
+		ThemeFont:                          "system",
+		ThemeDefaultMode:                   "light",
+		CryptoEnabled:                      false,
+		TeamsEnabled:                       false,
+		SubsiteSelfApplyEnabled:            false,
+		RegistrationEmailAliasBlockEnabled: false,
+		ServiceQuotaEnabled:                false,
 	}, nil
 }
 
@@ -563,6 +574,7 @@ func (s *SettingService) IsUserErrorViewAllowed(ctx context.Context) bool {
 type PublicSettingsInjectionPayload struct {
 	RegistrationEnabled                 bool                     `json:"registration_enabled"`
 	EmailVerifyEnabled                  bool                     `json:"email_verify_enabled"`
+	ForceEmailOnThirdPartySignup        bool                     `json:"force_email_on_third_party_signup"`
 	RegistrationEmailSuffixWhitelist    []string                 `json:"registration_email_suffix_whitelist"`
 	RegistrationEmailDomainQuotaEnabled bool                     `json:"registration_email_domain_quota_enabled"`
 	PromoCodeEnabled                    bool                     `json:"promo_code_enabled"`
@@ -645,6 +657,17 @@ type PublicSettingsInjectionPayload struct {
 	AffiliateEnabled              bool `json:"affiliate_enabled"`
 	RiskControlEnabled            bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
+
+	ThemePrimary                       string  `json:"theme_primary"`
+	ThemeNeutral                       string  `json:"theme_neutral"`
+	ThemeRadius                        float64 `json:"theme_radius"`
+	ThemeFont                          string  `json:"theme_font"`
+	ThemeDefaultMode                   string  `json:"theme_default_mode"`
+	CryptoEnabled                      bool    `json:"crypto_enabled"`
+	TeamsEnabled                       bool    `json:"teams_enabled"`
+	SubsiteSelfApplyEnabled            bool    `json:"subsite_self_apply_enabled"`
+	RegistrationEmailAliasBlockEnabled bool    `json:"registration_email_alias_block_enabled"`
+	ServiceQuotaEnabled                bool    `json:"service_quota_enabled"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -658,6 +681,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 	return &PublicSettingsInjectionPayload{
 		RegistrationEnabled:                 settings.RegistrationEnabled,
 		EmailVerifyEnabled:                  settings.EmailVerifyEnabled,
+		ForceEmailOnThirdPartySignup:        settings.ForceEmailOnThirdPartySignup,
 		RegistrationEmailSuffixWhitelist:    settings.RegistrationEmailSuffixWhitelist,
 		RegistrationEmailDomainQuotaEnabled: settings.RegistrationEmailDomainQuotaEnabled,
 		PromoCodeEnabled:                    settings.PromoCodeEnabled,
@@ -730,6 +754,17 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+
+		ThemePrimary:                       settings.ThemePrimary,
+		ThemeNeutral:                       settings.ThemeNeutral,
+		ThemeRadius:                        settings.ThemeRadius,
+		ThemeFont:                          settings.ThemeFont,
+		ThemeDefaultMode:                   settings.ThemeDefaultMode,
+		CryptoEnabled:                      settings.CryptoEnabled,
+		TeamsEnabled:                       settings.TeamsEnabled,
+		SubsiteSelfApplyEnabled:            settings.SubsiteSelfApplyEnabled,
+		RegistrationEmailAliasBlockEnabled: settings.RegistrationEmailAliasBlockEnabled,
+		ServiceQuotaEnabled:                settings.ServiceQuotaEnabled,
 	}, nil
 }
 

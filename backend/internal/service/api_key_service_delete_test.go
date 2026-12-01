@@ -31,6 +31,7 @@ type apiKeyRepoStub struct {
 	updateErr              error   // Update 的错误返回值
 	deletedIDs             []int64 // 记录已删除的 API Key ID 列表
 	updatedKeys            []APIKey
+	updatedFields          []APIKeyUpdateFields
 	allowListByUserID      bool
 	listByUserIDKeys       []APIKey
 	listByUserIDErr        error
@@ -82,7 +83,8 @@ func (s *apiKeyRepoStub) GetByKeyForAuth(ctx context.Context, key string) (*APIK
 	panic("unexpected GetByKeyForAuth call")
 }
 
-func (s *apiKeyRepoStub) Update(ctx context.Context, key *APIKey, _ APIKeyUpdateFields) error {
+func (s *apiKeyRepoStub) Update(ctx context.Context, key *APIKey, fields APIKeyUpdateFields) error {
+	s.updatedFields = append(s.updatedFields, fields)
 	if key != nil {
 		s.updatedKeys = append(s.updatedKeys, *key)
 	}
@@ -488,4 +490,88 @@ func TestApiKeyService_Delete_DeleteFails(t *testing.T) {
 	require.ErrorContains(t, err, "delete api key")
 	require.Equal(t, []int64{3}, repo.deletedIDs) // 验证 DeleteWithAudit 被调用
 	require.Empty(t, cache.deleteAuthKeys)        // 验证删除失败时 auth 缓存未被清除
+}
+
+func TestAPIKeyService_Update_RegenerateKey(t *testing.T) {
+	oldKey := "sk-old-key-secret-0001"
+	repo := &apiKeyRepoStub{
+		apiKey: &APIKey{
+			ID:     42,
+			UserID: 7,
+			Key:    oldKey,
+			Name:   "canvas-key",
+			Status: StatusActive,
+		},
+	}
+	cache := &apiKeyCacheStub{}
+	svc := &APIKeyService{apiKeyRepo: repo, cache: cache}
+
+	updated, err := svc.Update(context.Background(), 42, 7, UpdateAPIKeyRequest{
+		RegenerateKey: true,
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, updated.Key)
+	require.NotEqual(t, oldKey, updated.Key)
+	require.True(t, strings.HasPrefix(updated.Key, "sk-"))
+
+	require.Len(t, repo.updatedFields, 1)
+	require.True(t, repo.updatedFields[0].Key)
+	require.Len(t, repo.updatedKeys, 1)
+	require.Equal(t, updated.Key, repo.updatedKeys[0].Key)
+
+	// Both old and new key cache entries must be invalidated.
+	require.Equal(t, []string{
+		svc.authCacheKey(oldKey),
+		svc.authCacheKey(updated.Key),
+	}, cache.deleteAuthKeys)
+}
+
+func TestAPIKeyService_Update_WithoutRegenerateKeyPreservesKey(t *testing.T) {
+	oldKey := "sk-existing-key-0002"
+	newName := "renamed-key"
+	repo := &apiKeyRepoStub{
+		apiKey: &APIKey{
+			ID:     43,
+			UserID: 7,
+			Key:    oldKey,
+			Name:   "old-name",
+			Status: StatusActive,
+		},
+	}
+	cache := &apiKeyCacheStub{}
+	svc := &APIKeyService{apiKeyRepo: repo, cache: cache}
+
+	updated, err := svc.Update(context.Background(), 43, 7, UpdateAPIKeyRequest{
+		Name: &newName,
+	})
+	require.NoError(t, err)
+	require.Equal(t, oldKey, updated.Key)
+	require.Equal(t, newName, updated.Name)
+	require.Len(t, repo.updatedFields, 1)
+	require.False(t, repo.updatedFields[0].Key)
+	require.True(t, repo.updatedFields[0].Name)
+	require.Equal(t, []string{svc.authCacheKey(oldKey)}, cache.deleteAuthKeys)
+}
+
+func TestAPIKeyService_Update_RegenerateKeyRepoErrorSkipsCacheInvalidation(t *testing.T) {
+	oldKey := "sk-existing-key-0003"
+	repo := &apiKeyRepoStub{
+		apiKey: &APIKey{
+			ID:     44,
+			UserID: 7,
+			Key:    oldKey,
+			Name:   "canvas-key",
+			Status: StatusActive,
+		},
+		updateErr: errors.New("db write failed"),
+	}
+	cache := &apiKeyCacheStub{}
+	svc := &APIKeyService{apiKeyRepo: repo, cache: cache}
+
+	_, err := svc.Update(context.Background(), 44, 7, UpdateAPIKeyRequest{
+		RegenerateKey: true,
+	})
+	require.Error(t, err)
+	require.ErrorContains(t, err, "update api key")
+	require.Empty(t, cache.deleteAuthKeys)
 }

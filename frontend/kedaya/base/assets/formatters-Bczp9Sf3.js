@@ -1,0 +1,1 @@
+function t(r){return r>=1e6?`${(r/1e6).toFixed(1)}M`:r>=1e3?`${(r/1e3).toFixed(1)}K`:r.toLocaleString()}function i(r){return r<1e-4?r.toPrecision(2):r.toFixed(4).replace(/(\.\d{2}\d*?)0+$/,"$1")}function n(r){const e=Number(r.toFixed(4));return String(e===0&&r!==0?Number(r.toPrecision(2)):e)}export{n as a,i as b,t as f};

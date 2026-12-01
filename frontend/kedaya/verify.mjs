@@ -26,8 +26,8 @@ function sha256(file) {
 }
 
 test('base is sourced from the compiled review asset graph', () => {
-  const pinned = sourceManifest.assets.filter(item => item.path.startsWith('/assets/') || item.path.startsWith('/canvas/'));
-  assert.equal(pinned.length, 196);
+  const pinned = sourceManifest.assets.filter(item => item.path.startsWith('/assets/'));
+  assert.equal(pinned.length, 364);
   for (const asset of pinned) {
     const file = path.join(base, asset.path.slice(1));
     assert.ok(fs.existsSync(file), asset.path);
@@ -48,12 +48,11 @@ test('restored public page layout and styles retain their verified historical so
   }
 });
 
-test('production output isolates the original public pages from the review console', () => {
+test('production output unifies public and console pages on the v2.4.19 review entry', () => {
   assert.equal(manifest.source, 'kedaya-review/public');
   assert.deepEqual(Object.keys(manifest.entries).sort(), ['native', 'review']);
   assert.equal(manifest.publicPages.sourceCommit, '81025b8e210e3ddb33a8e78a8aa02aba0c3abc80');
-  for (const route of ['/', '/home', '/login']) assert.equal(runtimeForPath(route), 'native', route);
-  for (const route of ['/dashboard', '/keys', '/payment/result', '/admin', '/admin/settings', '/privacy', '/terms']) {
+  for (const route of ['/', '/home', '/login', '/register', '/docs', '/model-plaza', '/dashboard', '/keys', '/payment/result', '/admin', '/admin/settings', '/privacy', '/terms']) {
     assert.equal(runtimeForPath(route), 'review', route);
   }
   assert.match(manifest.releasePrefix, /^\/integration\/[a-f0-9]{12}$/);
@@ -95,42 +94,52 @@ test('compiled lazy imports resolve inside the release directory', () => {
 });
 
 test('production adaptations preserve real Sub2API contracts', () => {
-  const entry = fs.readFileSync(outputPath('/assets/index-CHmaXGoD.js'), 'utf8');
-  const keys = fs.readFileSync(outputPath('/assets/KeysView-C1R_JMh0.js'), 'utf8');
-  const layout = fs.readFileSync(outputPath('/assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js'), 'utf8');
-  const provider = fs.readFileSync(outputPath('/assets/providerConfig-wYxXJe_k.js'), 'utf8');
+  const entry = fs.readFileSync(outputPath('/assets/index-gnmxfJ34.js'), 'utf8');
+  const vendorMisc = fs.readFileSync(outputPath('/assets/vendor-misc-CD2Bx3Yc.js'), 'utf8');
+  const releaseVendorMisc = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/vendor-misc-CD2Bx3Yc.js`), 'utf8');
+  const keys = fs.readFileSync(outputPath('/assets/KeysView-BYQWTynE.js'), 'utf8');
+  const docs = fs.readFileSync(outputPath('/assets/DocsView-DKRC5BqW.js'), 'utf8');
+  const subsiteAdmin = fs.readFileSync(outputPath('/assets/SubsiteAdminView-D4W5rA8G.js'), 'utf8');
+  const profile = fs.readFileSync(outputPath('/assets/ProfileView-XliTYqcf.js'), 'utf8');
   assert.ok(entry.includes('/logo.png?v=20260715'));
-  assert.ok(keys.includes('Da.get("/settings/public")'));
-  assert.ok(keys.includes('y.custom_endpoints||[]'));
-  assert.ok(layout.includes('subscription_enabled'));
-  assert.ok(layout.includes('Wei-Shaw/sub2api'));
-  assert.ok(layout.includes('ghcr.io/wei-shaw/sub2api'));
-  assert.ok(provider.includes('defaultValue:""'));
-  assert.ok(!provider.includes('ep.kedaya.xyz'));
+  assert.ok(entry.includes('He(O)||$t(O)'));
+  assert.ok(entry.includes('kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0})'));
+  assert.ok(!entry.includes('/site-logo'));
+  assert.ok(vendorMisc.includes(`${manifest.releasePrefix}/`));
+  assert.ok(!vendorMisc.includes('__RELEASE_PREFIX__'));
+  assert.ok(releaseVendorMisc.includes(`${manifest.releasePrefix}/`));
+  assert.ok(!releaseVendorMisc.includes('__RELEASE_PREFIX__'));
+  assert.ok(keys.includes('yi.get("/settings/public")'));
+  assert.ok(keys.includes('A.custom_endpoints||[]'));
+  assert.ok(entry.includes('subscription_enabled'));
+  assert.ok(entry.includes('Wei-Shaw/sub2api'));
+  assert.ok(entry.includes('ghcr.io/wei-shaw/sub2api'));
+  assert.ok(docs.includes('window.location.hostname'));
+  assert.ok(subsiteAdmin.includes('_sub2api-verify'));
+  assert.ok(!profile.includes('d(Yi)'));
+  assert.ok(!profile.includes('d(St)'));
 });
 
 test('channel status card uses selected-window aggregate metrics and health', () => {
   const temporaryOutput = fs.mkdtempSync(path.join(os.tmpdir(), 'sub2api-channel-status-'));
   try {
     const assembled = assemble({ outputDir: temporaryOutput });
-    const source = fs.readFileSync(path.join(temporaryOutput, 'assets/ChannelStatusView-DNoLdA9d.js'), 'utf8');
-    assert.ok(source.includes(',_=v(()=>a.row.metrics),g=v(()=>a.row.health)'));
-    assert.doesNotMatch(source, /\(\(h=f\.value\).*?a\.row\.metrics\)/);
-    assert.doesNotMatch(source, /\(\(h=f\.value\).*?a\.row\.health\)/);
-    assert.ok(assembled.changes.some(change => change.file === 'assets/ChannelStatusView-DNoLdA9d.js'));
-    const statusStyles = fs.readFileSync(path.join(temporaryOutput, 'assets/ChannelStatusView-DV2xhrMN.css'), 'utf8');
-    assert.match(statusStyles, /\.health-operational\[data-v-160eba47\].*background:#16a34a/);
-    assert.match(statusStyles, /\.health-degraded\[data-v-160eba47\].*background:#eab308/);
-    assert.match(statusStyles, /\.health-failed\[data-v-160eba47\].*background:#dc2626/);
-    assert.match(statusStyles, /\.health-error\[data-v-160eba47\].*background:#dc2626/);
-    assert.match(statusStyles, /\.health-unknown\[data-v-160eba47\]\{background:#9ca3af\}/);
-    assert.ok(source.includes('const C={healthy:{colorClass:"is-healthy",heightPct:100},warning:{colorClass:"is-warning",heightPct:65},critical:{colorClass:"is-critical",heightPct:35},unknown:{colorClass:"is-unknown",heightPct:15}};'));
-    assert.ok(source.includes('A=F==="unknown"?{...C.unknown}:{...C[F]}'));
-    assert.doesNotMatch(source, /colorClass:Pn\(W\)/);
-    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-healthy\[data-v-fa54021f\]\{background:#22c55e\}/);
-    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-warning\[data-v-fa54021f\]\{background:#eab308\}/);
-    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-critical\[data-v-fa54021f\]\{background:#ef4444\}/);
-    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-unknown\[data-v-fa54021f\]\{background:#6b7280\}/);
+    const source = fs.readFileSync(path.join(temporaryOutput, 'assets/ChannelStatusView-C8glIXlV.js'), 'utf8');
+    assert.ok(source.includes('V=f(()=>c.row.metrics)'));
+    assert.doesNotMatch(source, /\(\(M=h\.value\).*?c\.row\.metrics\)/);
+    assert.ok(assembled.changes.some(change => change.file === 'assets/ChannelStatusView-C8glIXlV.js'));
+    const statusStyles = fs.readFileSync(path.join(temporaryOutput, 'assets/ChannelStatusView-BBV3hUvG.css'), 'utf8');
+    assert.match(statusStyles, /\.health-healthy\[data-v-83060edb\]\{background:#22c55e\}/);
+    assert.match(statusStyles, /\.health-warning\[data-v-83060edb\]\{background:#f59e0b\}/);
+    assert.match(statusStyles, /\.health-critical\[data-v-83060edb\]\{background:#ef4444\}/);
+    assert.match(statusStyles, /\.health-unknown\[data-v-83060edb\]\{background:#9ca3af\}/);
+    assert.ok(source.includes('const V={healthy:{colorClass:"is-healthy",heightPct:100},warning:{colorClass:"is-warning",heightPct:65},critical:{colorClass:"is-critical",heightPct:35},unknown:{colorClass:"is-unknown",heightPct:15}};'));
+    assert.ok(source.includes('F=K==="unknown"?{...V.unknown}:{...V[K]}'));
+    assert.doesNotMatch(source, /colorClass:sa\(/);
+    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-healthy\[data-v-8d8eb044\]\{background:#22c55e\}/);
+    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-warning\[data-v-8d8eb044\]\{background:#eab308\}/);
+    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-critical\[data-v-8d8eb044\]\{background:#ef4444\}/);
+    assert.match(statusStyles, /\.v3-soft-glass-bar\.is-unknown\[data-v-8d8eb044\]\{background:#6b7280\}/);
   } finally {
     fs.rmSync(temporaryOutput, { recursive: true, force: true });
   }
@@ -153,9 +162,14 @@ test('published assets contain no captured-site or review-only markers', () => {
 
 test('guide aliases and owned canvas application are published with matching digests', () => {
   const entry = fs.readFileSync(outputPath(review.script), 'utf8');
+  const usageGuide = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/usage-guide.js`), 'utf8');
   assert.ok(entry.includes('path:"/usage-guide"'));
   assert.ok(entry.includes('"/custom/cc-switch-guide"'));
   assert.ok(entry.includes('import("./usage-guide.js")'));
+  assert.ok(usageGuide.includes('./vendor-vue-Dtyh2cVH.js'));
+  assert.ok(usageGuide.includes('aa as onBeforeUnmount'));
+  assert.ok(usageGuide.includes("from './index-gnmxfJ34.js'"));
+  assert.ok(usageGuide.includes('x as AppLayout'));
   const canvasAssets = manifest.publishedAssets.filter(item => item.file.startsWith('/canvas/'));
   assert.ok(canvasAssets.length > 0, 'published /canvas/ assets must not be empty');
   for (const required of ['/canvas/index.html', '/canvas/config.js', '/canvas/theme-init.js', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
@@ -178,11 +192,11 @@ test('guide aliases and owned canvas application are published with matching dig
 });
 
 test('Stripe payments bind secrets to the local order snapshot', () => {
-  const stripe = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/StripePaymentView-BaTYfbsS.js`), 'utf8');
-  const payment = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/PaymentView-Bu7KA8D-.js`), 'utf8');
+  const stripe = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/StripePaymentView-CCgvYgop.js`), 'utf8');
+  const payment = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/PaymentView-CxuozNU2.js`), 'utf8');
   assert.ok(stripe.includes('restored?.orderId===a?restored.clientSecret:""'));
-  assert.ok(!stripe.includes('m.query.client_secret'));
-  assert.doesNotMatch(payment, /client_secret:[M$]\.client_secret,/);
+  assert.ok(!stripe.includes('p.query.client_secret'));
+  assert.doesNotMatch(payment, /client_secret:[Pf]\.client_secret,/);
 });
 
 test('public page scripts do not require CSP unsafe-eval', () => {
@@ -198,19 +212,19 @@ test('pinned channel editor preserves Ultra Fast pricing through a load/save rou
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sub2api-channel-pricing-'));
   try {
     const assembled = assemble({ outputDir: directory });
-    const source = fs.readFileSync(path.join(directory, 'assets/ChannelsView-Df6rkLV3.js'), 'utf8');
+    const source = fs.readFileSync(path.join(directory, 'assets/ChannelsView-CimbhZDr.js'), 'utf8');
     // Execute the actual compiled load and save functions, with only their surrounding store dependencies supplied.
-    const loadCode = source.slice(source.indexOf('function mt(t)'), source.indexOf('async function R()'));
-    const saveCode = source.slice(source.indexOf('function ut()'), source.indexOf('function mt(t)'));
-    assert.ok(loadCode.startsWith('function mt(t)'));
-    assert.ok(saveCode.startsWith('function ut()'));
+    const loadCode = source.slice(source.indexOf('function jt(e)'), source.indexOf('async function O()'));
+    const saveCode = source.slice(source.indexOf('function Ft()'), source.indexOf('function jt(e)'));
+    assert.ok(loadCode.startsWith('function jt(e)'));
+    assert.ok(saveCode.startsWith('function Ft()'));
     const identity = value => value;
-    const load = new Function('W', 'ue', 'de', 'S', 'Me', 'Dt', `return (${loadCode});`)({ value: [] }, [], ['openai'], identity, identity, identity);
+    const load = new Function('K', 'ye', 'be', 'P', 'Je', 'Rn', `return (${loadCode});`)({ value: [] }, [], ['openai'], identity, identity, identity);
     for (const multiplier of [undefined, null, 1, 1.25, 3]) {
       const platforms = load({ model_pricing: [{ platform: 'openai', models: ['gpt-6-astra'], billing_mode: 'token', input_price: 2, fast_multiplier: 2.5, ultrafast_multiplier: multiplier }] });
       assert.equal(platforms[0].model_pricing[0].ultrafast_multiplier, multiplier ?? null);
       platforms[0].model_pricing[0].input_price = 4;
-      const save = new Function('P', 'c', '$', 'Te', 'zt', `return (${saveCode});`)({ value: null }, { platforms }, identity, identity, identity);
+      const save = new Function('M', 's', 'V', 'Ze', 'Un', `return (${saveCode});`)({ value: null }, { platforms }, identity, identity, identity);
       const result = save().model_pricing[0];
       assert.equal(result.ultrafast_multiplier, multiplier ?? null);
       assert.equal(result.fast_multiplier, 2.5);

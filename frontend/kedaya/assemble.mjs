@@ -69,7 +69,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   const nativeEntry = readEntry(nativeDir);
   const nativeFiles = fs.readdirSync(nativeDir, { recursive: true }).filter(file => fs.statSync(path.join(nativeDir, file)).isFile()).sort();
   const nativeAssets = nativeFiles.map(file => ({ file: file.split(path.sep).join('/'), sha256: hash(path.join(nativeDir, file)) }));
-  const compiledAssets = sourceManifest.assets.filter(item => item.path.startsWith('/assets/') || item.path.startsWith('/canvas/'));
+  const compiledAssets = sourceManifest.assets.filter(item => item.path.startsWith('/assets/'));
   const copied = new Map();
   const changes = [];
 
@@ -98,82 +98,92 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   }
   fs.writeFileSync(path.join(outputDir, 'index.html'), fs.readFileSync(path.join(baseDir, 'index.html')));
 
-  patch(outputDir, changes, 'assets/index-CHmaXGoD.js',
-    'function Aa(E){const S=(E==null?void 0:E.trim())||"";return/^data:image\\//i.test(S)?"/site-logo":S}',
-    'function Aa(E){return(E==null?void 0:E.trim())||"/logo.png?v=20260715"}',
-    'Use the formal Sub2API logo fallback; the backend does not expose a /site-logo endpoint.');
-  patch(outputDir, changes, 'assets/index-CHmaXGoD.js',
-    'Fa=function(e){return"/"+e}',
-    'Fa=function(e){return"/integration/__RELEASE_PREFIX__/"+e}',
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O||He(O)||$t(O)?"":/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0})?"/site-logo":"":kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0})}',
+    'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O?"/logo.png?v=20260715":He(O)||$t(O)?"":(/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0}):kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0}))||"/logo.png?v=20260715"}',
+    'Use the formal Sub2API logo fallback while preserving XSS/SVG sanitization.');
+  patch(outputDir, changes, 'assets/vendor-misc-CD2Bx3Yc.js',
+    'AA=function(e){return"/"+e}',
+    'AA=function(e){return"/integration/__RELEASE_PREFIX__/"+e}',
     'Resolve lazy review chunks inside the immutable production release directory.');
-  patch(outputDir, changes, 'assets/KeysView-C1R_JMh0.js',
-    'async function Za(){const{data:y}=await Da.get("/user/custom-endpoints");return y}',
-    'async function Za(){const{data:y}=await Da.get("/settings/public");return y.custom_endpoints||[]}',
+  patch(outputDir, changes, 'assets/KeysView-BYQWTynE.js',
+    'async function Xi(){const{data:A}=await yi.get("/user/custom-endpoints");return A}',
+    'async function Xi(){const{data:A}=await yi.get("/settings/public");return A.custom_endpoints||[]}',
     'Use the existing public-settings contract for custom endpoints.');
-  patch(outputDir, changes, 'assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js',
-    '{path:"/admin/subscriptions",label:s("nav.subscriptions"),icon:J,hideInSimpleMode:!0}',
-    '{path:"/admin/subscriptions",label:s("nav.subscriptions"),icon:J,hideInSimpleMode:!0,featureFlag:()=>{var U;return((U=x.cachedPublicSettings)==null?void 0:U.subscription_enabled)!==false}}',
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/admin/subscriptions",label:t("nav.subscriptions"),icon:"i-lucide-credit-card",hideInSimpleMode:!0}',
+    '{path:"/admin/subscriptions",label:t("nav.subscriptions"),icon:"i-lucide-credit-card",hideInSimpleMode:!0,featureFlag:()=>{var I;return((I=a.cachedPublicSettings)==null?void 0:I.subscription_enabled)!==!1}}',
     'Keep administrator subscription navigation aligned with public feature settings.');
-  patch(outputDir, changes, 'assets/providerConfig-wYxXJe_k.js',
-    'defaultValue:"https://ep.kedaya.xyz"',
-    'defaultValue:""',
-    'Remove the captured-site payment gateway default; administrators must configure the real provider endpoint.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '...i.isSimpleMode?[]:[{path:"/admin/subscriptions",label:t("nav.subscriptions"),icon:"i-lucide-credit-card",group:"admin",keywords:["subscriptions","订阅管理"]}]',
+    '...!i.isSimpleMode&&o.cachedPublicSettings?.subscription_enabled!==!1?[{path:"/admin/subscriptions",label:t("nav.subscriptions"),icon:"i-lucide-credit-card",group:"admin",keywords:["subscriptions","订阅管理"]}]:[]',
+    'Keep command palette administrator subscription search aligned with public feature settings.');
   replaceAll(outputDir, changes, 'assets/catalog-D1qxTQrs.js', 'kedaya.ai', 'Sub2API', 'Replace captured-site domain in legal fallback content.');
-  replaceAll(outputDir, changes, 'assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js', 'ghcr.io/kiss-kedaya/sub2api', 'ghcr.io/wei-shaw/sub2api', 'Use the formal Sub2API container repository in the version panel.');
-  replaceAll(outputDir, changes, 'assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js', 'kiss-kedaya/sub2api', 'Wei-Shaw/sub2api', 'Use the formal Sub2API source repository in the version panel.');
-  replaceAll(outputDir, changes, 'assets/ChannelsView-Df6rkLV3.js',
+  replaceAll(outputDir, changes, 'assets/index-gnmxfJ34.js', 'ghcr.io/kiss-kedaya/sub2api', 'ghcr.io/wei-shaw/sub2api', 'Use the formal Sub2API container repository in the version panel.');
+  replaceAll(outputDir, changes, 'assets/index-gnmxfJ34.js', 'kiss-kedaya/sub2api', 'Wei-Shaw/sub2api', 'Use the formal Sub2API source repository in the version panel.');
+  replaceAll(outputDir, changes, 'assets/ChannelsView-CimbhZDr.js',
     'fast_multiplier:null,flex_multiplier:null,',
     'fast_multiplier:null,flex_multiplier:null,ultrafast_multiplier:null,',
     'Initialize optional Ultra Fast pricing without enabling an override.');
-  patch(outputDir, changes, 'assets/ChannelsView-Df6rkLV3.js',
-    'fast_multiplier:v.fast_multiplier,flex_multiplier:v.flex_multiplier,',
-    'fast_multiplier:v.fast_multiplier,flex_multiplier:v.flex_multiplier,ultrafast_multiplier:v.ultrafast_multiplier??null,',
+  patch(outputDir, changes, 'assets/ChannelsView-CimbhZDr.js',
+    'fast_multiplier:l.fast_multiplier,flex_multiplier:l.flex_multiplier,',
+    'fast_multiplier:l.fast_multiplier,flex_multiplier:l.flex_multiplier,ultrafast_multiplier:l.ultrafast_multiplier??null,',
     'Retain API-configured Ultra Fast pricing in the pinned channel editor.');
-  patch(outputDir, changes, 'assets/ChannelsView-Df6rkLV3.js',
-    'fast_multiplier:h.fast_multiplier!=null&&h.fast_multiplier!==""?Number(h.fast_multiplier):null,',
-    'ultrafast_multiplier:h.ultrafast_multiplier!=null&&h.ultrafast_multiplier!==""?Number(h.ultrafast_multiplier):null,fast_multiplier:h.fast_multiplier!=null&&h.fast_multiplier!==""?Number(h.fast_multiplier):null,',
+  patch(outputDir, changes, 'assets/ChannelsView-CimbhZDr.js',
+    'fast_multiplier:p.fast_multiplier!=null&&p.fast_multiplier!==""?Number(p.fast_multiplier):null,',
+    'ultrafast_multiplier:p.ultrafast_multiplier!=null&&p.ultrafast_multiplier!==""?Number(p.ultrafast_multiplier):null,fast_multiplier:p.fast_multiplier!=null&&p.fast_multiplier!==""?Number(p.fast_multiplier):null,',
     'Round-trip Ultra Fast pricing when the pinned editor replaces channel prices.');
-  patch(outputDir, changes, 'assets/ChannelStatusView-DNoLdA9d.js',
-    ',_=v(()=>{var h;return((h=f.value)==null?void 0:h.metrics)??a.row.metrics}),g=v(()=>{var h;return((h=f.value)==null?void 0:h.health)??a.row.health})',
-    ',_=v(()=>a.row.metrics),g=v(()=>a.row.health)',
-    'Use selected-window aggregate metrics and health for the primary channel status card; retain latest buckets for timeline details.');
-  patch(outputDir, changes, 'assets/ChannelStatusView-DV2xhrMN.css',
-    '.health-unknown[data-v-160eba47]{background:#9ca3af}',
-    '.health-unknown[data-v-160eba47]{background:#9ca3af}.health-operational[data-v-160eba47],.health-score7[data-v-160eba47],.health-score8[data-v-160eba47],.health-score9[data-v-160eba47],.health-score10[data-v-160eba47]{background:#16a34a}.health-degraded[data-v-160eba47],.health-score4[data-v-160eba47],.health-score5[data-v-160eba47],.health-score6[data-v-160eba47]{background:#eab308}.health-failed[data-v-160eba47],.health-error[data-v-160eba47],.health-score0[data-v-160eba47],.health-score1[data-v-160eba47],.health-score2[data-v-160eba47],.health-score3[data-v-160eba47]{background:#dc2626}.health-operational[data-v-50760197],.health-score7[data-v-50760197],.health-score8[data-v-50760197],.health-score9[data-v-50760197],.health-score10[data-v-50760197]{background:#16a34a}.health-degraded[data-v-50760197],.health-score4[data-v-50760197],.health-score5[data-v-50760197],.health-score6[data-v-50760197]{background:#eab308}.health-failed[data-v-50760197],.health-error[data-v-50760197],.health-score0[data-v-50760197],.health-score1[data-v-50760197],.health-score2[data-v-50760197],.health-score3[data-v-50760197]{background:#dc2626}',
-    'Match emitted channel health classes and keep status dots and matrix cells consistently green, yellow, red, or neutral.');
-  patch(outputDir, changes, 'assets/ChannelStatusView-DNoLdA9d.js',
-    'const C={healthy:{colorClass:"bg-emerald-500",heightPct:100},warning:{colorClass:"bg-amber-500",heightPct:65},critical:{colorClass:"bg-red-500",heightPct:35},unknown:{colorClass:"bg-gray-300 dark:bg-dark-600",heightPct:15}};',
-    'const C={healthy:{colorClass:"is-healthy",heightPct:100},warning:{colorClass:"is-warning",heightPct:65},critical:{colorClass:"is-critical",heightPct:35},unknown:{colorClass:"is-unknown",heightPct:15}};',
+  patch(outputDir, changes, 'assets/ChannelStatusView-C8glIXlV.js',
+    'V=f(()=>{var M;return((M=h.value)==null?void 0:M.metrics)??c.row.metrics})',
+    'V=f(()=>c.row.metrics)',
+    'Use selected-window aggregate metrics for the primary channel status card; retain latest buckets for timeline details.');
+  patch(outputDir, changes, 'assets/ChannelStatusView-C8glIXlV.js',
+    'const V={healthy:{colorClass:"bg-emerald-500",heightPct:100},warning:{colorClass:"bg-amber-500",heightPct:65},critical:{colorClass:"bg-red-500",heightPct:35},unknown:{colorClass:"bg-accented",heightPct:15}};',
+    'const V={healthy:{colorClass:"is-healthy",heightPct:100},warning:{colorClass:"is-warning",heightPct:65},critical:{colorClass:"is-critical",heightPct:35},unknown:{colorClass:"is-unknown",heightPct:15}};',
     'Use stable semantic classes for the channel card timeline status colors.');
-  patch(outputDir, changes, 'assets/ChannelStatusView-DNoLdA9d.js',
-    'A=F==="unknown"?{...C.unknown}:{...C[F],colorClass:Pn(W)}',
-    'A=F==="unknown"?{...C.unknown}:{...C[F]}',
+  patch(outputDir, changes, 'assets/ChannelStatusView-C8glIXlV.js',
+    'F=K==="unknown"?{...V.unknown}:{...V[K],colorClass:sa(R.metrics.cache_rate,N)}',
+    'F=K==="unknown"?{...V.unknown}:{...V[K]}',
     'Keep timeline colors tied to channel health instead of overriding them with availability thresholds.');
-  patch(outputDir, changes, 'assets/ChannelStatusView-DV2xhrMN.css',
-    '.v3-timeline-bars[data-v-fa54021f]{display:flex',
-    '.v3-soft-glass-bar.is-healthy[data-v-fa54021f]{background:#22c55e}.v3-soft-glass-bar.is-warning[data-v-fa54021f]{background:#eab308}.v3-soft-glass-bar.is-critical[data-v-fa54021f]{background:#ef4444}.v3-soft-glass-bar.is-unknown[data-v-fa54021f]{background:#6b7280}.v3-timeline-bars[data-v-fa54021f]{display:flex',
+  patch(outputDir, changes, 'assets/ChannelStatusView-BBV3hUvG.css',
+    '.v3-timeline-bars[data-v-8d8eb044]{display:flex',
+    '.v3-soft-glass-bar.is-healthy[data-v-8d8eb044]{background:#22c55e}.v3-soft-glass-bar.is-warning[data-v-8d8eb044]{background:#eab308}.v3-soft-glass-bar.is-critical[data-v-8d8eb044]{background:#ef4444}.v3-soft-glass-bar.is-unknown[data-v-8d8eb044]{background:#6b7280}.v3-timeline-bars[data-v-8d8eb044]{display:flex',
     'Color card timeline bars by semantic health status: green, yellow, red, and neutral gray.');
-  patch(outputDir, changes, 'assets/index-CHmaXGoD.js',
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
     '{path:"/batch-image",name:"BatchImageGuide",',
-    '{path:"/usage-guide",alias:["/guide","/guides","/help","/docs","/usage-instructions","/custom/cc-switch-guide","/custom/cc-switch-codex"],name:"UsageGuide",component:()=>import("./usage-guide.js"),meta:{requiresAuth:!0,requiresAdmin:!1,title:"使用说明"}},{path:"/batch-image",name:"BatchImageGuide",',
+    '{path:"/usage-guide",alias:["/guide","/guides","/help","/usage-instructions","/custom/cc-switch-guide","/custom/cc-switch-codex"],name:"UsageGuide",component:()=>import("./usage-guide.js"),meta:{requiresAuth:!0,requiresAdmin:!1,title:"使用说明"}},{path:"/batch-image",name:"BatchImageGuide",',
     'Register a first-party usage guide with stable legacy aliases.');
-  patch(outputDir, changes, 'assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js',
-    'U.push({path:"/keys",label:s("nav.apiKeys"),icon:G},',
-    'U.push({path:"/usage-guide",label:"使用说明",icon:q},{path:"/keys",label:s("nav.apiKeys"),icon:G},',
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '],{path:"/keys",label:t("nav.apiKeys"),icon:"i-lucide-key-round"},{path:"/usage"',
+    '],{path:"/usage-guide",label:"使用说明",icon:"i-lucide-book-open"},{path:"/keys",label:t("nav.apiKeys"),icon:"i-lucide-key-round"},{path:"/usage"',
     'Expose the first-party usage guide in the existing console navigation.');
-  patch(outputDir, changes, 'assets/AppLayout.vue_vue_type_script_setup_true_lang-C4ysyc_b.js',
-    'V.visibility==="user"&&V.id!==vr',
-    'V.visibility==="user"&&V.id!==vr&&V.id!=="cc-switch-guide"&&V.id!=="cc-switch-codex"',
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'O.visibility==="user"&&O.id!==oE',
+    'O.visibility==="user"&&O.id!==oE&&O.id!=="cc-switch-guide"&&O.id!=="cc-switch-codex"',
     'Replace the obsolete md:cc-switch-codex custom-menu entry with the built-in guide.');
-  patch(outputDir, changes, 'assets/StripePaymentView-BaTYfbsS.js',
-    'const a=Number(m.query.order_id),t=String(m.query.client_secret||""),o=String(m.query.method||""),p=typeof m.query.resume_token=="string"?m.query.resume_token:void 0;',
-    'const a=Number(m.query.order_id),o=String(m.query.method||""),p=typeof m.query.resume_token=="string"?m.query.resume_token:void 0,restored=ye(window.localStorage.getItem(fe),{resumeToken:p}),t=a&&restored?.orderId===a?restored.clientSecret:"";',
+  patch(outputDir, changes, 'assets/StripePaymentView-CCgvYgop.js',
+    'const a=Number(p.query.order_id),t=String(p.query.client_secret||""),r=String(p.query.method||""),l=typeof p.query.resume_token=="string"?p.query.resume_token:void 0;',
+    'const a=Number(p.query.order_id),r=String(p.query.method||""),l=typeof p.query.resume_token=="string"?p.query.resume_token:void 0,restored=typeof window<"u"?he(window.localStorage.getItem(ve),{resumeToken:l}):null,t=a&&restored?.orderId===a?restored.clientSecret:"";',
     'Port v0.2.17 Stripe secret/order binding from the local recovery snapshot.');
-  for (const variable of ['M', '$']) {
-    patch(outputDir, changes, 'assets/PaymentView-Bu7KA8D-.js',
+  for (const variable of ['P', 'f']) {
+    patch(outputDir, changes, 'assets/PaymentView-CxuozNU2.js',
       `client_secret:${variable}.client_secret,`, '',
       'Keep Stripe client secrets out of payment navigation URLs.');
   }
+  replaceAll(outputDir, changes, 'assets/DocsView-DKRC5BqW.js',
+    '"kedaya.ai"', '(typeof window<"u"?window.location.hostname:"Sub2API")',
+    'Use the active site hostname as the documentation fallback instead of the captured domain.');
+  patch(outputDir, changes, 'assets/SubsiteAdminView-D4W5rA8G.js',
+    '_kedaya-verify', '_sub2api-verify',
+    'Replace the captured-site DNS verification record prefix.');
+  patch(outputDir, changes, 'assets/ProfileView-XliTYqcf.js',
+    '"oidc-provider-name","wechat-enabled","wechat-open-enabled","wechat-mp-enabled"]),d(Yi),H.value?',
+    '"oidc-provider-name","wechat-enabled","wechat-open-enabled","wechat-mp-enabled"]),H.value?',
+    'Hide the unimplemented personal API key card in ProfileView.');
+  patch(outputDir, changes, 'assets/ProfileView-XliTYqcf.js',
+    '["enabled","threshold","extra-emails","system-default-threshold","user-email"])):R("",!0),d(St)],512),[[Se,g.value==="notifications"]]',
+    '["enabled","threshold","extra-emails","system-default-threshold","user-email"])):R("",!0)],512),[[Se,g.value==="notifications"]]',
+    'Hide the unimplemented Bark notification card in ProfileView.');
 
   const releaseDigest = createHash('sha256')
     .update(hash(fileURLToPath(import.meta.url)))
@@ -191,9 +201,10 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   copyTree(path.join(root, 'runtime'), integration, copied);
   copyTree(path.join(root, 'runtime'), releaseDirectory, copied);
 
-  const entryFile = path.join(outputDir, baseEntry.script);
-  const entryCode = fs.readFileSync(entryFile, 'utf8').replace('/integration/__RELEASE_PREFIX__/', `${releasePrefix}/`);
-  fs.writeFileSync(entryFile, entryCode, 'utf8');
+  const preloadFile = path.join(outputDir, 'assets/vendor-misc-CD2Bx3Yc.js');
+  const preloadCode = fs.readFileSync(preloadFile, 'utf8').replace('/integration/__RELEASE_PREFIX__/', `${releasePrefix}/`);
+  if (!preloadCode.includes(`${releasePrefix}/`)) throw new Error('Failed to inject release prefix into vendor-misc-CD2Bx3Yc.js');
+  fs.writeFileSync(preloadFile, preloadCode, 'utf8');
 
   const publishedAssets = [];
   // Guide modules are published under assets/ beside their console imports.
@@ -240,8 +251,8 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     <title>Sub2API - AI API Gateway</title>
     <style>
       html, body { min-height: 100%; margin: 0; background: var(--startup-bg); }
-      :root { color-scheme: light; --startup-bg: #fafafa; --startup-text: #737379; --startup-line: #e3e3e6; --startup-accent: #52525b; }
-      :root.dark { color-scheme: dark; --startup-bg: #0b0f14; --startup-text: #98a5b4; --startup-line: #27313d; --startup-accent: #82a7ff; }
+      :root { color-scheme: light; --startup-bg: #f6f6f7; --startup-text: #737379; --startup-line: #e3e3e6; --startup-accent: #52525b; }
+      :root.dark { color-scheme: dark; --startup-bg: #15181f; --startup-text: #98a5b4; --startup-line: #27313d; --startup-accent: #82a7ff; }
       #startup-loading { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--startup-bg); color: var(--startup-text); font: 14px system-ui, sans-serif; }
       #startup-loading-brand { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 600; }
       #startup-loading-brand:empty { display: none; }
@@ -263,7 +274,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     <script type="module" src="${releasePrefix}/bootstrap.js"></script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" class="isolate"></div>
     <div id="startup-loading" role="status" aria-live="polite">
       <div id="startup-loading-brand" aria-hidden="true"></div>
       <span id="startup-loading-indicator" aria-hidden="true"></span>
@@ -294,7 +305,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   const manifest = {
     builtAt: new Date().toISOString(),
     source: 'kedaya-review/public',
-    publicPages: { sourceCommit: '81025b8e210e3ddb33a8e78a8aa02aba0c3abc80', routes: ['/', '/home', '/login'] },
+    publicPages: { sourceCommit: '81025b8e210e3ddb33a8e78a8aa02aba0c3abc80', routes: [] },
     releasePrefix,
     entries,
     homeAssets: ['logo.png', 'logo.svg'].filter(file => fs.existsSync(path.join(outputDir, file))).map(file => ({ file: '/' + file, sha256: hash(path.join(outputDir, file)) })),

@@ -334,3 +334,42 @@ func TestSettingService_GetPublicSettings_MCPEnabledFollowsExplicitPublicURL(t *
 		require.Contains(t, string(encoded), fmt.Sprintf(`"mcp_enabled":%t`, tc.want))
 	}
 }
+
+func TestSettingService_GetPublicSettings_V2419ThemeAndFailClosedFlags(t *testing.T) {
+	repo := &settingPublicRepoStub{
+		values: map[string]string{
+			SettingKeyForceEmailOnThirdPartySignup: "true",
+		},
+	}
+	svc := NewSettingService(repo, &config.Config{})
+
+	settings, err := svc.GetPublicSettings(context.Background())
+	require.NoError(t, err)
+	require.True(t, settings.ForceEmailOnThirdPartySignup)
+	require.Equal(t, "black", settings.ThemePrimary)
+	require.Equal(t, "neutral", settings.ThemeNeutral)
+	require.Equal(t, 0.5, settings.ThemeRadius)
+	require.Equal(t, "system", settings.ThemeFont)
+	require.Equal(t, "light", settings.ThemeDefaultMode)
+	require.False(t, settings.CryptoEnabled)
+	require.False(t, settings.TeamsEnabled)
+	require.False(t, settings.SubsiteSelfApplyEnabled)
+	require.False(t, settings.RegistrationEmailAliasBlockEnabled)
+	require.False(t, settings.ServiceQuotaEnabled)
+
+	raw, err := svc.GetPublicSettingsForInjection(context.Background())
+	require.NoError(t, err)
+	payload, ok := raw.(*PublicSettingsInjectionPayload)
+	require.True(t, ok)
+	require.True(t, payload.ForceEmailOnThirdPartySignup)
+	require.Equal(t, "black", payload.ThemePrimary)
+	require.Equal(t, "neutral", payload.ThemeNeutral)
+	require.Equal(t, 0.5, payload.ThemeRadius)
+	require.Equal(t, "system", payload.ThemeFont)
+	require.Equal(t, "light", payload.ThemeDefaultMode)
+	require.False(t, payload.CryptoEnabled)
+	require.False(t, payload.TeamsEnabled)
+	require.False(t, payload.SubsiteSelfApplyEnabled)
+	require.False(t, payload.RegistrationEmailAliasBlockEnabled)
+	require.False(t, payload.ServiceQuotaEnabled)
+}

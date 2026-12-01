@@ -130,6 +130,66 @@ func (h *UserHandler) GetProfile(c *gin.Context) {
 	response.Success(c, profileResp)
 }
 
+// SecurityVerificationFactorsResponse describes the user's available verification factors
+// for sensitive API key operations.
+type SecurityVerificationFactorsResponse struct {
+	AvailableMethods                  []string `json:"available_methods"`
+	Required                          bool     `json:"required"`
+	CreateVerificationRequired        bool     `json:"create_verification_required"`
+	CreateVerificationDefaultRequired bool     `json:"create_verification_default_required"`
+	CreateVerificationConfigurable    bool     `json:"create_verification_configurable"`
+	PasswordAvailable                 bool     `json:"password_available"`
+	TotpEnabled                       bool     `json:"totp_enabled"`
+	PasskeyCount                      int      `json:"passkey_count"`
+	Preferred                         string   `json:"preferred"`
+	SealAvailable                     bool     `json:"seal_available"`
+}
+
+// GetSecurityVerificationFactors returns the current user's available verification methods.
+// GET /api/v1/user/security/verification-factors
+func (h *UserHandler) GetSecurityVerificationFactors(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+
+	user, err := h.userService.GetByID(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+
+	hasPassword := strings.TrimSpace(user.PasswordHash) != ""
+	hasTOTP := user.TotpEnabled
+
+	methods := make([]string, 0, 2)
+	if hasTOTP {
+		methods = append(methods, "totp")
+	}
+	if hasPassword {
+		methods = append(methods, "password")
+	}
+
+	preferred := ""
+	if len(methods) > 0 {
+		preferred = methods[0]
+	}
+
+	response.Success(c, SecurityVerificationFactorsResponse{
+		AvailableMethods:                  methods,
+		Required:                          false,
+		CreateVerificationRequired:        false,
+		CreateVerificationDefaultRequired: false,
+		CreateVerificationConfigurable:    false,
+		PasswordAvailable:                 hasPassword,
+		TotpEnabled:                       hasTOTP,
+		PasskeyCount:                      0,
+		Preferred:                         preferred,
+		SealAvailable:                     false,
+	})
+}
+
 // ChangePassword handles changing user password
 // POST /api/v1/users/me/password
 func (h *UserHandler) ChangePassword(c *gin.Context) {

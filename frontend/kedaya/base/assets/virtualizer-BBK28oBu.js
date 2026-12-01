@@ -1,0 +1,1 @@
+import{g as l}from"./vendor-misc-CD2Bx3Yc.js";function c(e,n){if(typeof e!="object"||e===null)return!1;const t=l(e,n);return t!=null&&t!==""}function i(e,n){const t=n?{xs:44,sm:48,md:52,lg:56,xl:60}:{xs:24,sm:28,md:32,lg:36,xl:40};return t[e]??t.md}function a(e,n,t,o){const r=i(n,!0),s=i(n,!1);return o?()=>r:t?u=>c(e[u],t)?r:s:()=>s}export{a as g};

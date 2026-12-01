@@ -124,6 +124,17 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		RiskControlEnabled: settings.RiskControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+
+		ThemePrimary:                       settings.ThemePrimary,
+		ThemeNeutral:                       settings.ThemeNeutral,
+		ThemeRadius:                        settings.ThemeRadius,
+		ThemeFont:                          settings.ThemeFont,
+		ThemeDefaultMode:                   settings.ThemeDefaultMode,
+		CryptoEnabled:                      settings.CryptoEnabled,
+		TeamsEnabled:                       settings.TeamsEnabled,
+		SubsiteSelfApplyEnabled:            settings.SubsiteSelfApplyEnabled,
+		RegistrationEmailAliasBlockEnabled: settings.RegistrationEmailAliasBlockEnabled,
+		ServiceQuotaEnabled:                settings.ServiceQuotaEnabled,
 	})
 }
 

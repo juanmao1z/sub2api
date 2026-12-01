@@ -817,6 +817,90 @@ func TestUserHandlerStartIdentityBindingReturnsAuthorizeURL(t *testing.T) {
 	require.Contains(t, resp.Data.AuthorizeURL, "redirect=%2Fsettings%2Fprofile")
 }
 
+func TestUserHandlerGetSecurityVerificationFactors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name        string
+		user        *service.User
+		wantMethods []string
+		wantPref    string
+		wantPass    bool
+		wantTOTP    bool
+	}{
+		{
+			name: "totp and password enabled",
+			user: &service.User{
+				ID:           11,
+				Email:        "both@example.com",
+				PasswordHash: "$2a$10$hashedpassword",
+				TotpEnabled:  true,
+			},
+			wantMethods: []string{"totp", "password"},
+			wantPref:    "totp",
+			wantPass:    true,
+			wantTOTP:    true,
+		},
+		{
+			name: "password only",
+			user: &service.User{
+				ID:           12,
+				Email:        "pw@example.com",
+				PasswordHash: "$2a$10$hashedpassword",
+				TotpEnabled:  false,
+			},
+			wantMethods: []string{"password"},
+			wantPref:    "password",
+			wantPass:    true,
+			wantTOTP:    false,
+		},
+		{
+			name: "oauth only without password or totp",
+			user: &service.User{
+				ID:           13,
+				Email:        "oauth@example.com",
+				PasswordHash: "",
+				TotpEnabled:  false,
+			},
+			wantMethods: []string{},
+			wantPref:    "",
+			wantPass:    false,
+			wantTOTP:    false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &userHandlerRepoStub{user: tc.user}
+			h := NewUserHandler(service.NewUserService(repo, nil, nil, nil), nil, nil, nil, nil, nil)
+
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodGet, "/api/v1/user/security/verification-factors", nil)
+			c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: tc.user.ID})
+
+			h.GetSecurityVerificationFactors(c)
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+
+			var resp struct {
+				Code int                                 `json:"code"`
+				Data SecurityVerificationFactorsResponse `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &resp))
+			require.Equal(t, 0, resp.Code)
+			require.Equal(t, tc.wantMethods, resp.Data.AvailableMethods)
+			require.False(t, resp.Data.Required)
+			require.False(t, resp.Data.CreateVerificationRequired)
+			require.False(t, resp.Data.CreateVerificationConfigurable)
+			require.Equal(t, tc.wantPass, resp.Data.PasswordAvailable)
+			require.Equal(t, tc.wantTOTP, resp.Data.TotpEnabled)
+			require.Equal(t, tc.wantPref, resp.Data.Preferred)
+			require.Contains(t, recorder.Body.String(), `"available_methods":[`)
+		})
+	}
+}
+
 func (s *userHandlerEmailCacheStub) IncrVerificationCodeAttempts(context.Context, string) (int, error) {
 	if s.data == nil {
 		return 0, errors.New("verification code not found")

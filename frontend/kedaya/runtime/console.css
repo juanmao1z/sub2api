@@ -100,17 +100,24 @@ html[data-frontend="console"] .signal-admin .usage-table .zhouz-usage-endpoint >
 }
 /** @brief Administrator ticket workflow controls share the production console theme. */
 html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-tools {
-  --ticket-admin-surface: #20262a;
-  --ticket-admin-background: #171b1d;
-  --ticket-admin-line: #3a464d;
-  --ticket-admin-text: #e6edf0;
-  --ticket-admin-muted: #9aa8af;
+  --ticket-admin-surface: var(--ui-bg, #ffffff);
+  --ticket-admin-background: var(--ui-bg-muted, #f4f5f7);
+  --ticket-admin-line: var(--ui-border, #e5e7eb);
+  --ticket-admin-text: var(--ui-text, #1f2937);
+  --ticket-admin-muted: var(--ui-text-muted, #6b7280);
   margin: 0 0 1rem;
   padding: 1rem;
   border: 1px solid var(--ticket-admin-line);
-  border-radius: 8px;
+  border-radius: var(--ui-radius, 8px);
   background: var(--ticket-admin-surface);
   color: var(--ticket-admin-text);
+}
+html.dark:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-tools {
+  --ticket-admin-surface: var(--ui-bg, #1c2029);
+  --ticket-admin-background: var(--ui-bg-muted, #212631);
+  --ticket-admin-line: var(--ui-border, #2b313e);
+  --ticket-admin-text: var(--ui-text, #c4cbd7);
+  --ticket-admin-muted: var(--ui-text-muted, #9fa8ba);
 }
 html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-heading,
 html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -132,8 +139,12 @@ html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin
   border-radius: 6px;
   background: var(--ticket-admin-background);
   color: var(--ticket-admin-text);
-  color-scheme: dark;
+  color-scheme: light;
   font: inherit;
+}
+html.dark:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-select,
+html.dark:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-note textarea {
+  color-scheme: dark;
 }
 html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-select option { background: var(--ticket-admin-background); color: var(--ticket-admin-text); }
 html:is([data-frontend="review"], [data-frontend="console"]) .zhouz-ticket-admin-select:focus,

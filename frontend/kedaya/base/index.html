@@ -2,17 +2,63 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sub2API - AI API Gateway</title>
-    <script type="module" crossorigin src="/assets/index-CHmaXGoD.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/vendor-vue-B3zOfik3.js">
-    <link rel="modulepreload" crossorigin href="/assets/vendor-i18n-CRrTCSGP.js">
-    <link rel="modulepreload" crossorigin href="/assets/vendor-misc-VguyqKGJ.js">
+    <link rel="icon" href="/site-logo" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- The browser chrome / status bar follows the page background, not the brand colour. The theme is
+         class-based (.dark on <html>, useSiteTheme.ts), so these two are only a first-paint guess for the
+         moment before JS runs; useSiteTheme rewrites the tag from the resolved --app-page-bg on every switch. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f7" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181f" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- First-load hairline: `#app` has no children until Vue mounts, so `:empty` means "not up yet". Pure CSS because the
+         production CSP blocks inline scripts; it fades in after 0.4 s so a fast load never shows it. Neutral grey on purpose:
+         the page behind it is still the default light canvas (the .dark class and brand colours are applied by JS later). -->
+    <style>
+      #app:empty::before,
+      #app:empty::after {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 2px;
+        z-index: 9999;
+        pointer-events: none;
+        color: #8a8a8a;
+        background: currentColor;
+        opacity: 0;
+        animation: boot-in 0.2s ease-out 0.4s forwards;
+      }
+      #app:empty::before {
+        width: 100%;
+        --boot-track: 0.16;
+      }
+      #app:empty::after {
+        width: 30%;
+        transform: translateX(-100%);
+        animation: boot-in 0.2s ease-out 0.4s forwards, boot-run 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.4s 20;
+      }
+      @keyframes boot-in {
+        to { opacity: var(--boot-track, 0.9); }
+      }
+      @keyframes boot-run {
+        to { transform: translateX(340%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #app:empty::after { display: none; }
+        #app:empty::before { --boot-track: 0.4; }
+      }
+    </style>
+    <title>Kedaya AI 中转站 - AI API Gateway</title>
+    <script type="module" crossorigin src="/assets/index-gnmxfJ34.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-vue-Dtyh2cVH.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-ui-B1vl-vV6.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-misc-CD2Bx3Yc.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-i18n-BefPhatX.js">
     <link rel="stylesheet" crossorigin href="/assets/vendor-misc-DB0Q8XAf.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-B-bp-qAx.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BcxgOR53.css">
   </head>
   <body>
-    <div id="app"></div>
+    <!-- isolate: Nuxt UI portals (modals, toasts, popovers) are appended to <body> and must stack above the app. -->
+    <div id="app" class="isolate"></div>
   </body>
 </html>

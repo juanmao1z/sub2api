@@ -27,7 +27,7 @@ if (!fs.existsSync(sourcePublic) || !fs.existsSync(sourceManifestPath)) {
 }
 
 const manifest = JSON.parse(fs.readFileSync(sourceManifestPath, 'utf8'));
-const compiledAssets = manifest.assets.filter(item => item.path.startsWith('/assets/') || item.path.startsWith('/canvas/'));
+const compiledAssets = manifest.assets.filter(item => item.path.startsWith('/assets/'));
 
 fs.rmSync(targetBase, { recursive: true, force: true });
 fs.mkdirSync(targetBase, { recursive: true });

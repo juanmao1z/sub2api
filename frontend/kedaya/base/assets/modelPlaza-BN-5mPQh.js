@@ -1,0 +1,1 @@
+import{a as e}from"./index-gnmxfJ34.js";async function n(a){const{data:l}=await e.get("/model-plaza",{signal:a==null?void 0:a.signal});return l}async function t(a){const{data:l}=await e.get("/admin/model-plaza",{signal:a==null?void 0:a.signal});return l}export{n as a,t as g};

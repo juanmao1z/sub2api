@@ -451,6 +451,17 @@ type PublicSettings struct {
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+
+	ThemePrimary                       string  `json:"theme_primary"`
+	ThemeNeutral                       string  `json:"theme_neutral"`
+	ThemeRadius                        float64 `json:"theme_radius"`
+	ThemeFont                          string  `json:"theme_font"`
+	ThemeDefaultMode                   string  `json:"theme_default_mode"`
+	CryptoEnabled                      bool    `json:"crypto_enabled"`
+	TeamsEnabled                       bool    `json:"teams_enabled"`
+	SubsiteSelfApplyEnabled            bool    `json:"subsite_self_apply_enabled"`
+	RegistrationEmailAliasBlockEnabled bool    `json:"registration_email_alias_block_enabled"`
+	ServiceQuotaEnabled                bool    `json:"service_quota_enabled"`
 }
 
 type LoginAgreementDocument struct {
