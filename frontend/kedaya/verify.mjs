@@ -118,13 +118,15 @@ test('production adaptations preserve real Sub2API contracts', () => {
   assert.ok(subsiteAdmin.includes('_sub2api-verify'));
   assert.ok(!profile.includes('d(Yi)'));
   assert.ok(!profile.includes('d(St)'));
-  for (const forbidden of ['nav.subsiteManagement', 'nav.openSubsite', 'nav.subsiteAdmin', '/user/subsite-application', '/subsite-admin/overview']) {
+  for (const forbidden of ['nav.subsiteManagement', 'nav.openSubsite', 'nav.subsiteAdmin', '/user/subsite-application', '/subsite-admin/overview', 'nav.cryptoDeposit', 'nav.cryptoDeposits', './DepositView-CLYtqfl8.js', 'AdminCrypto']) {
     assert.ok(!entry.includes(forbidden), `entry should not contain ${forbidden}`);
   }
   assert.ok(entry.includes('{path:"/admin/subsites",redirect:"/admin/dashboard"}'));
   assert.ok(entry.includes('{path:"/subsite-admin",redirect:"/dashboard"}'));
   assert.ok(entry.includes('{path:"/subsite-apply",redirect:"/dashboard"}'));
   assert.ok(entry.includes('{path:"/auth/subsite-callback",redirect:"/login"}'));
+  assert.ok(entry.includes('{path:"/deposit",redirect:"/dashboard"}'));
+  assert.ok(entry.includes('{path:"/admin/crypto",redirect:"/admin/dashboard"}'));
   const bootstrap = fs.readFileSync(outputPath(`${manifest.releasePrefix}/bootstrap.js`), 'utf8');
   assert.ok(!bootstrap.includes('ticket-admin'));
   assert.ok(!manifest.publishedAssets.some(asset => asset.file.includes('ticket-admin.js')));

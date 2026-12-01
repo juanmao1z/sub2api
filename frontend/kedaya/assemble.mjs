@@ -236,6 +236,30 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     '{path:"/admin/subsites",name:"AdminSubsites",component:()=>L(()=>import("./SubsitesView-D4N88Rje.js"),__vite__mapDeps([313,34,24,25,26,27,36,28,29,30,31,214,74,215,41,42,32,43,44,45,46,47,55,64,37,65,66,67,216,127,82,83,189,218])),meta:{requiresAuth:!0,requiresAdmin:!0,title:"Subsite Management",titleKey:"admin.subsites.title",descriptionKey:"admin.subsites.description"}}',
     '{path:"/admin/subsites",redirect:"/admin/dashboard"}',
     'Redirect admin subsite management route to admin dashboard.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/deposit",label:t("nav.cryptoDeposit"),icon:"i-lucide-wallet",featureFlag:U},',
+    '',
+    'Remove on-chain crypto deposit from the user sidebar.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',...Ue(ke.crypto)?[{path:"/deposit",label:t("nav.cryptoDeposit"),icon:"i-lucide-wallet",group:"personal",keywords:["usdt","crypto","deposit","链上充值"]}]:[]',
+    '',
+    'Remove on-chain crypto deposit from the user command palette.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',{path:"/admin/crypto",label:t("nav.cryptoDeposits"),icon:"i-lucide-wallet",hideInSimpleMode:!0}',
+    '',
+    'Remove on-chain crypto deposits from the admin sidebar.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',{path:"/admin/crypto",label:t("nav.cryptoDeposits"),icon:"i-lucide-wallet",group:"admin",keywords:["crypto","usdt","链上直充"]}',
+    '',
+    'Remove on-chain crypto deposits from the admin command palette.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/deposit",name:"CryptoDeposit",component:()=>L(()=>import("./DepositView-CLYtqfl8.js"),__vite__mapDeps([244,24,25,26,27,52,86,87,74,209,46,63,245,246,59,247])),meta:{requiresAuth:!0,requiresAdmin:!1,title:"Crypto Deposit",titleKey:"nav.cryptoDeposit",descriptionKey:"deposit.description",requiresCrypto:!0}}',
+    '{path:"/deposit",redirect:"/dashboard"}',
+    'Redirect on-chain crypto deposit route to dashboard.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/admin/crypto",name:"AdminCrypto",component:xt,beforeEnter:An({addresses:"AdminCryptoAddresses",sweep:"AdminCryptoSweeps",sweeps:"AdminCryptoSweeps",deposits:"AdminCryptoDeposits",config:"AdminCryptoSettings",settings:"AdminCryptoSettings"}),meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"overview"}},{path:"/admin/crypto/addresses",name:"AdminCryptoAddresses",component:xt,meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"addresses"}},{path:"/admin/crypto/sweeps",name:"AdminCryptoSweeps",component:xt,meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"sweep"}},{path:"/admin/crypto/deposits",name:"AdminCryptoDeposits",component:xt,meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"deposits"}},{path:"/admin/crypto/chains",name:"AdminCryptoChains",component:xt,meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"chains"}},{path:"/admin/crypto/settings",name:"AdminCryptoSettings",component:xt,meta:{requiresAuth:!0,requiresAdmin:!0,title:"Crypto Deposits",titleKey:"admin.crypto.title",descriptionKey:"admin.crypto.description",section:"config"}}',
+    '{path:"/admin/crypto",redirect:"/admin/dashboard"},{path:"/admin/crypto/:section(.*)",redirect:"/admin/dashboard"}',
+    'Redirect admin on-chain crypto routes to admin dashboard.');
 
   const releaseDigest = createHash('sha256')
     .update(hash(fileURLToPath(import.meta.url)))
