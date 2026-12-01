@@ -27,3 +27,20 @@ func TestSupportTicketSystemMigrationContract(t *testing.T) {
 	}
 	require.Contains(t, sql, "CHECK (status IN ('open', 'in_progress', 'waiting_user', 'resolved', 'closed'))")
 }
+
+func TestSupportTicketAttachmentsMigrationContract(t *testing.T) {
+	content, err := FS.ReadFile("253_support_ticket_attachments.sql")
+	require.NoError(t, err)
+	sql := strings.Join(strings.Fields(string(content)), " ")
+	for _, fragment := range []string{
+		"CREATE TABLE IF NOT EXISTS support_ticket_attachments",
+		"uploader_role VARCHAR(16) NOT NULL CHECK (uploader_role IN ('user', 'admin'))",
+		"ticket_id BIGINT NULL REFERENCES support_tickets(id) ON DELETE CASCADE",
+		"message_id BIGINT NULL REFERENCES support_ticket_messages(id) ON DELETE CASCADE",
+		"content BYTEA NOT NULL",
+		"support_ticket_attachments_ticket_msg_idx",
+		"support_ticket_attachments_pending_idx",
+	} {
+		require.Contains(t, sql, fragment)
+	}
+}

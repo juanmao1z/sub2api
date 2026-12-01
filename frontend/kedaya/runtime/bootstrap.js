@@ -1,6 +1,5 @@
 /** @file @brief Load the restored public pages or the production console entry. */
 import { runtimeForPath, installNavigation } from './navigation.js';
-import { installTicketAdminTools } from './ticket-admin.js';
 import { entries } from './entries.js';
 
 installNavigation(window);
@@ -42,7 +41,6 @@ try {
     appMounted,
   ]);
   document.getElementById('startup-loading')?.remove();
-  if (kind === 'review') installTicketAdminTools();
 } catch (error) {
   stopWatchingApp?.();
   document.getElementById('startup-loading')?.remove();

@@ -184,6 +184,58 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     '["enabled","threshold","extra-emails","system-default-threshold","user-email"])):R("",!0),d(St)],512),[[Se,g.value==="notifications"]]',
     '["enabled","threshold","extra-emails","system-default-threshold","user-email"])):R("",!0)],512),[[Se,g.value==="notifications"]]',
     'Hide the unimplemented Bark notification card in ProfileView.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',{path:"/admin/subsites",label:t("nav.subsiteManagement"),icon:"i-lucide-network",hideInSimpleMode:!0}',
+    '',
+    'Remove subsite management from the admin sidebar.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',...i.isSimpleMode?[]:[{path:"/admin/subsites",label:t("nav.subsiteManagement"),icon:"i-lucide-network",group:"admin",keywords:["subsite","分站","分销","域名"]}]',
+    '',
+    'Remove subsite management from the admin command palette.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',{path:"/subsite-admin",label:t("nav.subsiteAdmin"),icon:"i-lucide-store",hideInSimpleMode:!0,featureFlag:Y}',
+    '',
+    'Remove subsite console from the user sidebar.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'return se.value&&j.push({label:ue.value?t("nav.subsiteAdmin"):t("nav.openSubsite"),icon:"i-lucide-store",to:ue.value?"/subsite-admin":"/subsite-apply",active:ue.value?G("/subsite-admin"):G("/subsite-apply"),..._.value&&!ue.value?{badge:{label:t("nav.subsitePendingBadge"),color:"warning",variant:"subtle",size:"sm"}}:{},onSelect:qe,"aria-label":ue.value?t("nav.subsiteAdmin"):t("nav.openSubsite")}),j',
+    'return j',
+    'Remove subsite footer CTA from the user sidebar.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',...u.value&&!c.isSimpleMode?[{label:n("nav.subsiteAdmin"),icon:"i-lucide-store",to:"/subsite-admin"}]:[]',
+    '',
+    'Remove subsite console from the user dropdown menu.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    ',...!i.isSimpleMode&&!i.isAdminObserver&&g?[{path:"/subsite-admin",label:t("nav.subsiteAdmin"),icon:"i-lucide-store",group:"personal",keywords:["subsite","分站","分站后台"]}]:[],...k?[{path:"/subsite-apply",label:t("nav.openSubsite"),icon:"i-lucide-store",group:"personal",keywords:["subsite","apply","开通分站"]}]:[]',
+    '',
+    'Remove subsite entries from the user command palette.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'async function Cm(){const{data:e}=await s.get("/user/subsite-application");return e}async function nT(e){const{data:t}=await s.post("/user/subsite-application",e);return t}',
+    'function Cm(){return Promise.resolve(null)}function nT(){return Promise.resolve(null)}',
+    'Disable subsite application HTTP calls.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'async function NS(e=!1){const t=Oe(),n=Ce(),a=t.user,i=t.isAuthenticated?(a==null?void 0:a.id)??null:null;if(qn.value!==i&&(qn.value=i,zt.value=!1,Rn.value=!1,it.value=null,gt=null,Vt+=1),i===null||t.isAdminObserver||n.subsiteId>0||t.isSubsiteUser||t.ownsSubsite)return zt.value=!0,it.value=null,null;if(zt.value&&!e)return it.value;if(gt&&!e)return gt;const o=++Vt,r=()=>{var c;return o===Vt&&t.isAuthenticated&&((c=t.user)==null?void 0:c.id)===i};return Rn.value=!0,gt=Cm().then(c=>r()?(it.value=c,zt.value=!0,c):null).catch(()=>(r(),null)).finally(()=>{o===Vt&&(Rn.value=!1,gt=null)}),gt}',
+    'function NS(){return zt.value=!0,it.value=null,Promise.resolve(null)}',
+    'Disable background subsite application probe.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    'async function Nd(e){const{data:t}=await s.get("/subsite-admin/overview",{silentStepUp:e==null?void 0:e.silentStepUp});return t}',
+    'function Nd(){return Promise.resolve(null)}',
+    'Disable background subsite admin overview probe.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/auth/subsite-callback",name:"SubsiteOAuthCallback",component:()=>L(()=>import("./SubsiteCallbackView-aE6D8-Ol.js"),__vite__mapDeps([168,24,25,26,27,135,130,131,46,132,136,137,121,55,140,148,29])),meta:{requiresAuth:!1,title:"Subsite Sign-In Callback",titleKey:"auth.subsiteCallback.pageTitle"}}',
+    '{path:"/auth/subsite-callback",redirect:"/login"}',
+    'Redirect legacy subsite OAuth callback route to login.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/subsite-admin",name:"SubsiteAdmin",component:()=>L(()=>import("./SubsiteAdminView-D4W5rA8G.js"),__vite__mapDeps([213,34,24,25,26,27,36,28,29,86,87,214,74,215,41,42,32,43,44,45,46,47,55,64,37,65,66,67,216,127,82,83,120,121,189,217,218])),meta:{requiresAuth:!0,requiresAdmin:!1,title:"Subsite Console",titleKey:"subsiteAdmin.title",descriptionKey:"subsiteAdmin.description"}}',
+    '{path:"/subsite-admin",redirect:"/dashboard"}',
+    'Redirect subsite console route to dashboard.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/subsite-apply",name:"SubsiteApply",component:()=>L(()=>import("./SubsiteApplyView-NZgINOb0.js"),__vite__mapDeps([219,34,24,25,26,27,86,87,217,218,46])),meta:{requiresAuth:!0,requiresAdmin:!1,title:"Open Subsite",titleKey:"subsiteApply.title",descriptionKey:"subsiteApply.description"}}',
+    '{path:"/subsite-apply",redirect:"/dashboard"}',
+    'Redirect open subsite route to dashboard.');
+  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
+    '{path:"/admin/subsites",name:"AdminSubsites",component:()=>L(()=>import("./SubsitesView-D4N88Rje.js"),__vite__mapDeps([313,34,24,25,26,27,36,28,29,30,31,214,74,215,41,42,32,43,44,45,46,47,55,64,37,65,66,67,216,127,82,83,189,218])),meta:{requiresAuth:!0,requiresAdmin:!0,title:"Subsite Management",titleKey:"admin.subsites.title",descriptionKey:"admin.subsites.description"}}',
+    '{path:"/admin/subsites",redirect:"/admin/dashboard"}',
+    'Redirect admin subsite management route to admin dashboard.');
 
   const releaseDigest = createHash('sha256')
     .update(hash(fileURLToPath(import.meta.url)))

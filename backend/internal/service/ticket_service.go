@@ -1,9 +1,17 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"path"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
@@ -24,6 +32,9 @@ const (
 	TicketStatusWaitingUser = "waiting_user"
 	TicketStatusResolved    = "resolved"
 	TicketStatusClosed      = "closed"
+
+	MaxTicketAttachmentBytes = 5 * 1024 * 1024
+	MaxTicketAttachments     = 4
 )
 
 type Ticket struct {
@@ -49,16 +60,32 @@ type Ticket struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
+type TicketAttachment struct {
+	ID        int64     `json:"id"`
+	FileName  string    `json:"file_name"`
+	MimeType  string    `json:"mime_type"`
+	SizeBytes int64     `json:"size_bytes"`
+	Width     int       `json:"width"`
+	Height    int       `json:"height"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type TicketAttachmentBlob struct {
+	TicketAttachment
+	Content []byte
+}
+
 type TicketMessage struct {
-	ID         int64          `json:"id"`
-	TicketID   int64          `json:"ticket_id"`
-	Kind       string         `json:"kind"`
-	AuthorRole string         `json:"author_role"`
-	AuthorName string         `json:"author_name,omitempty"`
-	Content    string         `json:"content"`
-	EventType  string         `json:"event_type,omitempty"`
-	EventData  map[string]any `json:"event_data,omitempty"`
-	CreatedAt  time.Time      `json:"created_at"`
+	ID          int64              `json:"id"`
+	TicketID    int64              `json:"ticket_id"`
+	Kind        string             `json:"kind"`
+	AuthorRole  string             `json:"author_role"`
+	AuthorName  string             `json:"author_name,omitempty"`
+	Content     string             `json:"content"`
+	Attachments []TicketAttachment `json:"attachments,omitempty"`
+	EventType   string             `json:"event_type,omitempty"`
+	EventData   map[string]any     `json:"event_data,omitempty"`
+	CreatedAt   time.Time          `json:"created_at"`
 }
 
 type TicketRequester struct {
@@ -78,7 +105,6 @@ type TicketRequester struct {
 type TicketDetail struct {
 	Ticket    Ticket           `json:"ticket"`
 	Messages  []TicketMessage  `json:"messages"`
-	Tags      []TicketTag      `json:"tags"`
 	HasMore   bool             `json:"has_more"`
 	Requester *TicketRequester `json:"requester,omitempty"`
 }
@@ -92,17 +118,18 @@ type TicketPage struct {
 }
 
 type TicketStats struct {
-	Total        int64      `json:"total"`
-	Open         int64      `json:"open"`
-	InProgress   int64      `json:"in_progress"`
-	WaitingUser  int64      `json:"waiting_user"`
-	Resolved     int64      `json:"resolved"`
-	Closed       int64      `json:"closed"`
-	Unread       int64      `json:"unread"`
-	CanCreate    bool       `json:"can_create"`
-	DailyUsed    int64      `json:"daily_used"`
-	DailyLimit   int64      `json:"daily_limit"`
-	NextCreateAt *time.Time `json:"next_create_at,omitempty"`
+	Total               int64      `json:"total"`
+	Open                int64      `json:"open"`
+	InProgress          int64      `json:"in_progress"`
+	WaitingUser         int64      `json:"waiting_user"`
+	Resolved            int64      `json:"resolved"`
+	Closed              int64      `json:"closed"`
+	Unread              int64      `json:"unread"`
+	CanCreate           bool       `json:"can_create"`
+	BalanceInsufficient bool       `json:"balance_insufficient"`
+	DailyUsed           int64      `json:"daily_used"`
+	DailyLimit          int64      `json:"daily_limit"`
+	NextCreateAt        *time.Time `json:"next_create_at,omitempty"`
 }
 
 type TicketListFilter struct {
@@ -116,13 +143,21 @@ type TicketListFilter struct {
 }
 
 type TicketCreateInput struct {
-	Subject  string
-	Content  string
-	Contact  string
-	Category string
-	Priority string
-	OrderID  *int64
-	ClientID string
+	Subject       string
+	Content       string
+	Contact       string
+	Category      string
+	Priority      string
+	OrderID       *int64
+	ClientID      string
+	AttachmentIDs []int64
+}
+
+type TicketProactiveCreateInput struct {
+	UserID        int64
+	Subject       string
+	Content       string
+	AttachmentIDs []int64
 }
 
 type TicketUpdateInput struct {
@@ -133,28 +168,18 @@ type TicketUpdateInput struct {
 	ClearOwner bool
 }
 
-type TicketTag struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Slug string `json:"slug"`
-}
-
-type TicketAssignee struct {
-	ID       int64  `json:"id"`
-	Username string `json:"username,omitempty"`
-	Email    string `json:"email"`
-}
 type TicketRepository interface {
 	CreateTicket(context.Context, int64, TicketCreateInput) (Ticket, error)
+	CreateProactiveTicket(context.Context, int64, TicketProactiveCreateInput) (TicketDetail, error)
 	ListTickets(context.Context, int64, bool, TicketListFilter) (TicketPage, error)
 	Stats(context.Context, int64, bool) (TicketStats, error)
 	GetTicket(context.Context, int64, int64, bool, int64) (TicketDetail, error)
-	AddMessage(context.Context, int64, int64, string, string, string, bool) (TicketDetail, error)
+	AddMessage(context.Context, int64, int64, string, string, string, []int64) (TicketDetail, error)
 	UpdateTicket(context.Context, int64, int64, bool, TicketUpdateInput) (TicketDetail, error)
-	ListAssignees(context.Context) ([]TicketAssignee, error)
 	MarkRead(context.Context, int64, int64, int64) error
-	ReplaceTags(context.Context, int64, []int64) error
-	ListTags(context.Context) ([]TicketTag, error)
+	CreateAttachment(context.Context, int64, string, string, string, int64, int, int, []byte) (TicketAttachment, error)
+	DeletePendingAttachment(context.Context, int64, int64) error
+	GetAttachment(context.Context, int64, int64) (TicketAttachmentBlob, error)
 }
 
 type TicketService struct {
@@ -172,7 +197,14 @@ func (s *TicketService) Create(ctx context.Context, userID int64, in TicketCreat
 	in.ClientID = strings.TrimSpace(in.ClientID)
 	in.Category = normalizeTicketCategory(in.Category)
 	in.Priority = normalizeTicketPriority(in.Priority)
-	if in.Subject == "" || len([]rune(in.Subject)) > 160 || in.Content == "" || len([]rune(in.Content)) > 10000 || len([]rune(in.Contact)) > 200 || len([]rune(in.ClientID)) > 100 {
+	attachmentIDs, err := normalizeAttachmentIDs(in.AttachmentIDs)
+	if err != nil {
+		return TicketDetail{}, err
+	}
+	in.AttachmentIDs = attachmentIDs
+	if in.Subject == "" || len([]rune(in.Subject)) > 160 ||
+		(in.Content == "" && len(in.AttachmentIDs) == 0) || len([]rune(in.Content)) > 10000 ||
+		len([]rune(in.Contact)) > 200 || len([]rune(in.ClientID)) > 100 {
 		return TicketDetail{}, infraerrors.BadRequest("INVALID_REQUEST", "ticket fields exceed the allowed limits")
 	}
 	if in.Category == "" {
@@ -184,14 +216,37 @@ func (s *TicketService) Create(ctx context.Context, userID int64, in TicketCreat
 	if in.OrderID != nil && *in.OrderID <= 0 {
 		return TicketDetail{}, infraerrors.BadRequest("INVALID_ORDER", "order_id must be positive")
 	}
-	if in.Category == TicketCategoryBilling && in.Contact == "" {
-		return TicketDetail{}, infraerrors.BadRequest("CONTACT_REQUIRED", "billing tickets require contact information")
-	}
 	ticket, err := s.repo.CreateTicket(ctx, userID, in)
 	if err != nil {
 		return TicketDetail{}, err
 	}
 	return s.repo.GetTicket(ctx, ticket.ID, userID, false, 0)
+}
+
+func (s *TicketService) ProactiveCreate(ctx context.Context, adminID int64, in TicketProactiveCreateInput) (TicketDetail, error) {
+	if in.UserID <= 0 {
+		return TicketDetail{}, infraerrors.BadRequest("INVALID_USER", "user_id must be positive")
+	}
+	in.Subject = strings.TrimSpace(in.Subject)
+	in.Content = strings.TrimSpace(in.Content)
+	attachmentIDs, err := normalizeAttachmentIDs(in.AttachmentIDs)
+	if err != nil {
+		return TicketDetail{}, err
+	}
+	in.AttachmentIDs = attachmentIDs
+	if len([]rune(in.Content)) > 10000 {
+		return TicketDetail{}, infraerrors.BadRequest("INVALID_MESSAGE", "message must contain at most 10000 characters")
+	}
+	if in.Content == "" && len(in.AttachmentIDs) == 0 {
+		return TicketDetail{}, infraerrors.BadRequest("INVALID_MESSAGE", "message content or attachment is required")
+	}
+	if in.Subject == "" {
+		in.Subject = deriveProactiveSubject(in.Content)
+	}
+	if len([]rune(in.Subject)) > 160 {
+		return TicketDetail{}, infraerrors.BadRequest("INVALID_REQUEST", "subject exceeds 160 characters")
+	}
+	return s.repo.CreateProactiveTicket(ctx, adminID, in)
 }
 
 func (s *TicketService) List(ctx context.Context, userID int64, admin bool, filter TicketListFilter) (TicketPage, error) {
@@ -221,11 +276,19 @@ func (s *TicketService) Detail(ctx context.Context, id, userID int64, admin bool
 	return s.repo.GetTicket(ctx, id, userID, admin, beforeID)
 }
 
-func (s *TicketService) Reply(ctx context.Context, id, userID int64, admin bool, content, clientID string) (TicketDetail, error) {
+func (s *TicketService) Reply(ctx context.Context, id, userID int64, admin bool, content, clientID string, attachmentIDs []int64) (TicketDetail, error) {
 	content = strings.TrimSpace(content)
 	clientID = strings.TrimSpace(clientID)
-	if content == "" || len([]rune(content)) > 10000 {
-		return TicketDetail{}, infraerrors.BadRequest("INVALID_MESSAGE", "reply must contain 1-10000 characters")
+	normalizedAttachments, err := normalizeAttachmentIDs(attachmentIDs)
+	if err != nil {
+		return TicketDetail{}, err
+	}
+	if len(normalizedAttachments) == 0 {
+		if content == "" || len([]rune(content)) > 10000 {
+			return TicketDetail{}, infraerrors.BadRequest("INVALID_MESSAGE", "reply must contain 1-10000 characters")
+		}
+	} else if len([]rune(content)) > 10000 {
+		return TicketDetail{}, infraerrors.BadRequest("INVALID_MESSAGE", "reply must contain at most 10000 characters")
 	}
 	if len([]rune(clientID)) > 100 {
 		return TicketDetail{}, infraerrors.BadRequest("INVALID_CLIENT_ID", "client_id must contain at most 100 characters")
@@ -237,18 +300,7 @@ func (s *TicketService) Reply(ctx context.Context, id, userID int64, admin bool,
 	if err := s.ensureVisible(ctx, id, userID, admin); err != nil {
 		return TicketDetail{}, err
 	}
-	return s.repo.AddMessage(ctx, id, userID, role, content, clientID, false)
-}
-
-func (s *TicketService) AddInternalNote(ctx context.Context, id, adminID int64, content string) (TicketDetail, error) {
-	content = strings.TrimSpace(content)
-	if content == "" || len([]rune(content)) > 10000 {
-		return TicketDetail{}, infraerrors.BadRequest("INVALID_NOTE", "internal note must contain 1-10000 characters")
-	}
-	if err := s.ensureVisible(ctx, id, adminID, true); err != nil {
-		return TicketDetail{}, err
-	}
-	return s.repo.AddMessage(ctx, id, adminID, "admin", content, "", true)
+	return s.repo.AddMessage(ctx, id, userID, role, content, clientID, normalizedAttachments)
 }
 
 func (s *TicketService) Update(ctx context.Context, id, userID int64, admin bool, in TicketUpdateInput) (TicketDetail, error) {
@@ -297,23 +349,208 @@ func (s *TicketService) MarkRead(ctx context.Context, id, userID int64, admin bo
 	return s.repo.MarkRead(ctx, id, userID, lastMessageID)
 }
 
-func (s *TicketService) ReplaceTags(ctx context.Context, id, adminID int64, tagIDs []int64) error {
-	if err := s.ensureVisible(ctx, id, adminID, true); err != nil {
-		return err
+func (s *TicketService) UploadAttachment(ctx context.Context, uploaderID int64, admin bool, fileName string, data []byte) (TicketAttachment, error) {
+	if uploaderID <= 0 {
+		return TicketAttachment{}, infraerrors.Unauthorized("UNAUTHORIZED", "uploader not authenticated")
 	}
-	return s.repo.ReplaceTags(ctx, id, tagIDs)
+	if len(data) == 0 {
+		return TicketAttachment{}, infraerrors.BadRequest("INVALID_IMAGE", "image file is empty")
+	}
+	if len(data) > MaxTicketAttachmentBytes {
+		return TicketAttachment{}, infraerrors.BadRequest("IMAGE_TOO_LARGE", "image exceeds 5 MiB limit")
+	}
+	mimeType, width, height, err := inspectTicketImage(data)
+	if err != nil {
+		return TicketAttachment{}, err
+	}
+	role := "user"
+	if admin {
+		role = "admin"
+	}
+	safeName := sanitizeAttachmentFilename(fileName, mimeType)
+	return s.repo.CreateAttachment(ctx, uploaderID, role, safeName, mimeType, int64(len(data)), width, height, data)
 }
 
-func (s *TicketService) ListTags(ctx context.Context) ([]TicketTag, error) {
-	return s.repo.ListTags(ctx)
+func (s *TicketService) DeletePendingAttachment(ctx context.Context, attachmentID, uploaderID int64) error {
+	if attachmentID <= 0 {
+		return infraerrors.BadRequest("INVALID_ATTACHMENT", "invalid attachment id")
+	}
+	if uploaderID <= 0 {
+		return infraerrors.Unauthorized("UNAUTHORIZED", "uploader not authenticated")
+	}
+	return s.repo.DeletePendingAttachment(ctx, attachmentID, uploaderID)
 }
 
-func (s *TicketService) ListAssignees(ctx context.Context) ([]TicketAssignee, error) {
-	return s.repo.ListAssignees(ctx)
+func (s *TicketService) GetAttachment(ctx context.Context, ticketID, attachmentID, viewerID int64, admin bool) (TicketAttachmentBlob, error) {
+	if ticketID <= 0 {
+		return TicketAttachmentBlob{}, infraerrors.BadRequest("INVALID_ID", "invalid ticket id")
+	}
+	if attachmentID <= 0 {
+		return TicketAttachmentBlob{}, infraerrors.BadRequest("INVALID_ATTACHMENT", "invalid attachment id")
+	}
+	if err := s.ensureVisible(ctx, ticketID, viewerID, admin); err != nil {
+		return TicketAttachmentBlob{}, err
+	}
+	return s.repo.GetAttachment(ctx, ticketID, attachmentID)
 }
+
 func (s *TicketService) ensureVisible(ctx context.Context, id, userID int64, admin bool) error {
 	_, err := s.repo.GetTicket(ctx, id, userID, admin, -1)
 	return err
+}
+
+func normalizeAttachmentIDs(ids []int64) ([]int64, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	seen := make(map[int64]struct{}, len(ids))
+	result := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return nil, infraerrors.BadRequest("INVALID_ATTACHMENT", "attachment_id must be positive")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+		if len(result) > MaxTicketAttachments {
+			return nil, infraerrors.BadRequest("TOO_MANY_ATTACHMENTS", "at most 4 attachments are allowed per message")
+		}
+	}
+	return result, nil
+}
+
+func deriveProactiveSubject(content string) string {
+	trimmed := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", " "), "\n", " "))
+	if trimmed == "" {
+		return "客服消息"
+	}
+	runes := []rune(trimmed)
+	if len(runes) > 40 {
+		return strings.TrimSpace(string(runes[:40]))
+	}
+	return trimmed
+}
+
+func sanitizeAttachmentFilename(fileName, mimeType string) string {
+	normalized := strings.ReplaceAll(strings.TrimSpace(fileName), "\\", "/")
+	base := path.Base(normalized)
+	if base == "" || base == "." || base == "/" || base == ".." {
+		base = "image" + mimeExtension(mimeType)
+	}
+	runes := []rune(base)
+	if len(runes) > 255 {
+		ext := path.Ext(base)
+		extRunes := []rune(ext)
+		if len(extRunes) < 255 {
+			stemRunes := runes[:255-len(extRunes)]
+			base = string(stemRunes) + ext
+		} else {
+			base = string(runes[:255])
+		}
+	}
+	// Ensure valid UTF-8 and <= 255 bytes for VARCHAR(255).
+	for len(base) > 255 {
+		_, size := utf8.DecodeLastRuneInString(base)
+		if size <= 0 {
+			break
+		}
+		base = base[:len(base)-size]
+	}
+	if base == "" {
+		return "image" + mimeExtension(mimeType)
+	}
+	return base
+}
+
+func mimeExtension(mimeType string) string {
+	switch mimeType {
+	case "image/png":
+		return ".png"
+	case "image/jpeg":
+		return ".jpg"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".bin"
+	}
+}
+
+func inspectTicketImage(data []byte) (string, int, int, error) {
+	if isWebP(data) {
+		w, h, ok := parseWebPDimensions(data)
+		if !ok || w <= 0 || h <= 0 {
+			return "", 0, 0, infraerrors.BadRequest("INVALID_IMAGE", "invalid WebP image")
+		}
+		return "image/webp", w, h, nil
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return "", 0, 0, infraerrors.BadRequest("INVALID_IMAGE", "only PNG, JPEG, GIF, and WebP images are supported")
+	}
+	switch format {
+	case "png":
+		return "image/png", cfg.Width, cfg.Height, nil
+	case "jpeg":
+		return "image/jpeg", cfg.Width, cfg.Height, nil
+	case "gif":
+		return "image/gif", cfg.Width, cfg.Height, nil
+	default:
+		return "", 0, 0, infraerrors.BadRequest("INVALID_IMAGE", "only PNG, JPEG, GIF, and WebP images are supported")
+	}
+}
+
+func isWebP(data []byte) bool {
+	return len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP"
+}
+
+func parseWebPDimensions(data []byte) (int, int, bool) {
+	if !isWebP(data) {
+		return 0, 0, false
+	}
+	off := 12
+	for off+8 <= len(data) {
+		chunkID := string(data[off : off+4])
+		chunkSize := int(binary.LittleEndian.Uint32(data[off+4 : off+8]))
+		payloadStart := off + 8
+		if chunkSize < 0 || payloadStart+chunkSize > len(data) {
+			return 0, 0, false
+		}
+		payload := data[payloadStart : payloadStart+chunkSize]
+		switch chunkID {
+		case "VP8X":
+			if len(payload) < 10 {
+				return 0, 0, false
+			}
+			w := 1 + (int(payload[4]) | int(payload[5])<<8 | int(payload[6])<<16)
+			h := 1 + (int(payload[7]) | int(payload[8])<<8 | int(payload[9])<<16)
+			return w, h, w > 0 && h > 0
+		case "VP8 ":
+			if len(payload) < 10 {
+				return 0, 0, false
+			}
+			// Lossy VP8 key frame check + 0x9d 0x01 0x2a start code.
+			if (payload[0]&0x01) != 0 || payload[3] != 0x9d || payload[4] != 0x01 || payload[5] != 0x2a {
+				return 0, 0, false
+			}
+			w := int(binary.LittleEndian.Uint16(payload[6:8])) & 0x3fff
+			h := int(binary.LittleEndian.Uint16(payload[8:10])) & 0x3fff
+			return w, h, w > 0 && h > 0
+		case "VP8L":
+			if len(payload) < 5 || payload[0] != 0x2f {
+				return 0, 0, false
+			}
+			bits := binary.LittleEndian.Uint32(payload[1:5])
+			w := int(bits&0x3fff) + 1
+			h := int((bits>>14)&0x3fff) + 1
+			return w, h, w > 0 && h > 0
+		}
+		off = payloadStart + chunkSize + (chunkSize & 1)
+	}
+	return 0, 0, false
 }
 
 func normalizeTicketCategory(value string) string {
@@ -354,23 +591,7 @@ func validTicketStatus(value string) bool {
 }
 
 func ValidateTicketStatusTransition(current, next string) error {
-	if current == next {
-		return nil
-	}
-	allowed := false
-	switch current {
-	case TicketStatusOpen:
-		allowed = next == TicketStatusInProgress || next == TicketStatusResolved || next == TicketStatusClosed
-	case TicketStatusInProgress:
-		allowed = next == TicketStatusOpen || next == TicketStatusWaitingUser || next == TicketStatusResolved || next == TicketStatusClosed
-	case TicketStatusWaitingUser:
-		allowed = next == TicketStatusOpen || next == TicketStatusInProgress || next == TicketStatusResolved || next == TicketStatusClosed
-	case TicketStatusResolved:
-		allowed = next == TicketStatusOpen || next == TicketStatusClosed
-	case TicketStatusClosed:
-		allowed = next == TicketStatusOpen
-	}
-	if !allowed {
+	if !validTicketStatus(current) || !validTicketStatus(next) {
 		return infraerrors.BadRequest("INVALID_STATUS_TRANSITION", "unsupported ticket status transition")
 	}
 	return nil

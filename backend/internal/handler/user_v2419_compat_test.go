@@ -590,13 +590,4 @@ func TestUserV2419Compat_KeysSecurityAffAndSubsiteProbes(t *testing.T) {
 	require.Contains(t, w.Body.String(), `"code":"VIP2026"`)
 	w = doJSONRequest(t, r, http.MethodDelete, "/api/v1/user/aff/codes/1", nil, nil)
 	require.Equal(t, http.StatusOK, w.Code)
-
-	// Subsite probes
-	w = doJSONRequest(t, r, http.MethodGet, "/api/v1/user/subsite-application", nil, nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `"has_application":false`)
-
-	w = doJSONRequest(t, r, http.MethodGet, "/api/v1/subsite-admin/overview", nil, nil)
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Contains(t, w.Body.String(), `"has_subsite":false`)
 }

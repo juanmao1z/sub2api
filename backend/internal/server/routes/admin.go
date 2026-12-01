@@ -183,14 +183,14 @@ func registerTicketRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 	{
 		tickets.GET("", h.Admin.Ticket.List)
 		tickets.GET("/stats", h.Admin.Ticket.Stats)
-		tickets.GET("/assignees", h.Admin.Ticket.ListAssignees)
-		tickets.GET("/tags", h.Admin.Ticket.ListTags)
+		tickets.POST("", h.Admin.Ticket.ProactiveCreate)
+		tickets.POST("/attachments", h.Admin.Ticket.UploadAttachment)
+		tickets.DELETE("/attachments/:attachmentId", h.Admin.Ticket.DeletePendingAttachment)
 		tickets.GET("/:id", h.Admin.Ticket.GetByID)
 		tickets.POST("/:id/replies", h.Admin.Ticket.Reply)
-		tickets.POST("/:id/internal-notes", h.Admin.Ticket.AddInternalNote)
 		tickets.PATCH("/:id", h.Admin.Ticket.Update)
 		tickets.POST("/:id/read", h.Admin.Ticket.MarkRead)
-		tickets.PUT("/:id/tags", h.Admin.Ticket.ReplaceTags)
+		tickets.GET("/:id/attachments/:attachmentId", h.Admin.Ticket.GetAttachment)
 	}
 }
 

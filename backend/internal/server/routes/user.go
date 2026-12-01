@@ -29,10 +29,13 @@ func RegisterUserRoutes(
 		tickets.GET("", h.Ticket.List)
 		tickets.GET("/stats", h.Ticket.Stats)
 		tickets.POST("", h.Ticket.Create)
+		tickets.POST("/attachments", h.Ticket.UploadAttachment)
+		tickets.DELETE("/attachments/:attachmentId", h.Ticket.DeletePendingAttachment)
 		tickets.GET("/:id", h.Ticket.GetByID)
 		tickets.POST("/:id/replies", h.Ticket.Reply)
 		tickets.PATCH("/:id", h.Ticket.Update)
 		tickets.POST("/:id/read", h.Ticket.MarkRead)
+		tickets.GET("/:id/attachments/:attachmentId", h.Ticket.GetAttachment)
 	}
 	{
 		// 用户接口
@@ -66,7 +69,6 @@ func RegisterUserRoutes(
 			user.GET("/2fa/policy", h.User.GetTwoFactorPolicyHandler(settingService))
 			user.GET("/ip-whitelist-assist", h.User.GetIPWhitelistAssist)
 			user.GET("/key-rotation-gate", h.User.GetKeyRotationGateHandler(settingService))
-			user.GET("/subsite-application", h.User.GetSubsiteApplication)
 
 			// 通知邮箱管理
 			notifyEmail := user.Group("/notify-email")
@@ -174,9 +176,6 @@ func RegisterUserRoutes(
 			groupWatch.POST("/notifications/:id/read", h.ChannelMonitorV2.MarkGroupWatchNotificationRead)
 			groupWatch.POST("/notifications/read-all", h.ChannelMonitorV2.MarkAllGroupWatchNotificationsRead)
 		}
-
-		// Subsite 探测兼容（禁用状态）
-		authenticated.GET("/subsite-admin/overview", h.User.GetSubsiteAdminOverview)
 
 		// 卡密兑换
 		redeem := authenticated.Group("/redeem")

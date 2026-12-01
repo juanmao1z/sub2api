@@ -118,6 +118,18 @@ test('production adaptations preserve real Sub2API contracts', () => {
   assert.ok(subsiteAdmin.includes('_sub2api-verify'));
   assert.ok(!profile.includes('d(Yi)'));
   assert.ok(!profile.includes('d(St)'));
+  for (const forbidden of ['nav.subsiteManagement', 'nav.openSubsite', 'nav.subsiteAdmin', '/user/subsite-application', '/subsite-admin/overview']) {
+    assert.ok(!entry.includes(forbidden), `entry should not contain ${forbidden}`);
+  }
+  assert.ok(entry.includes('{path:"/admin/subsites",redirect:"/admin/dashboard"}'));
+  assert.ok(entry.includes('{path:"/subsite-admin",redirect:"/dashboard"}'));
+  assert.ok(entry.includes('{path:"/subsite-apply",redirect:"/dashboard"}'));
+  assert.ok(entry.includes('{path:"/auth/subsite-callback",redirect:"/login"}'));
+  const bootstrap = fs.readFileSync(outputPath(`${manifest.releasePrefix}/bootstrap.js`), 'utf8');
+  assert.ok(!bootstrap.includes('ticket-admin'));
+  assert.ok(!manifest.publishedAssets.some(asset => asset.file.includes('ticket-admin.js')));
+  assert.ok(!fs.existsSync(outputPath(`${manifest.releasePrefix}/ticket-admin.js`)));
+  assert.ok(!fs.existsSync(outputPath('integration/ticket-admin.js')));
 });
 
 test('channel status card uses selected-window aggregate metrics and health', () => {

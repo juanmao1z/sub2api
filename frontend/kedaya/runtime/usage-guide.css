@@ -8,17 +8,17 @@
  * Don't: external fonts/resources, giant hero, decorative motion, clipped page overflow.
  */
 .usage-guide {
-  --ug-bg: var(--signal-bg, #f8f9f9);
-  --ug-surface: var(--signal-surface, #fff);
-  --ug-inset: var(--signal-inset, #f4f6f7);
-  --ug-line: var(--signal-line, #dde2e4);
-  --ug-text: var(--signal-text, #202426);
-  --ug-muted: var(--signal-muted, #657078);
-  --ug-accent: var(--signal-accent, #007db5);
-  --ug-accent-soft: var(--signal-accent-soft, #e6f4fc);
-  --ug-on-accent: var(--signal-on-accent, #fff);
-  --ug-hover: var(--signal-hover, #edf2f4);
-  --ug-control-line: var(--signal-control-line, #b4c0c7);
+  --ug-bg: var(--ui-bg, #f6f6f7);
+  --ug-surface: var(--ui-bg, #ffffff);
+  --ug-inset: var(--ui-bg-muted, #f5f5f5);
+  --ug-line: var(--ui-border, #e4e4e7);
+  --ug-text: var(--ui-text-highlighted, #18181b);
+  --ug-muted: var(--ui-text-muted, #71717a);
+  --ug-accent: var(--ui-primary, #27272a);
+  --ug-accent-soft: #f4f4f5;
+  --ug-on-accent: #ffffff;
+  --ug-hover: #f4f4f5;
+  --ug-control-line: #d4d4d8;
   --ug-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   color: var(--ug-text);
   font-family: inherit;
@@ -34,17 +34,17 @@
   color-scheme: light;
 }
 :where(.dark, [data-theme="dark"]) .usage-guide {
-  --ug-bg: var(--signal-bg, #141718);
-  --ug-surface: var(--signal-surface, #1e2224);
-  --ug-inset: var(--signal-inset, #191e20);
-  --ug-line: var(--signal-line, #353e43);
-  --ug-text: var(--signal-text, #f1f5f6);
-  --ug-muted: var(--signal-muted, #aab7be);
-  --ug-accent: var(--signal-accent, #6dc7f2);
-  --ug-accent-soft: var(--signal-accent-soft, #203741);
-  --ug-on-accent: var(--signal-on-accent, #10232c);
-  --ug-hover: var(--signal-hover, #2c3438);
-  --ug-control-line: var(--signal-control-line, #586a74);
+  --ug-bg: var(--ui-bg, #15181f);
+  --ug-surface: var(--ui-bg, #1c2029);
+  --ug-inset: var(--ui-bg-muted, #212631);
+  --ug-line: var(--ui-border, #2b313e);
+  --ug-text: var(--ui-text-highlighted, #d9dfe9);
+  --ug-muted: var(--ui-text-muted, #9fa8ba);
+  --ug-accent: var(--ui-primary, #cfd6e2);
+  --ug-accent-soft: #272d3a;
+  --ug-on-accent: #15181f;
+  --ug-hover: #242a37;
+  --ug-control-line: #394151;
   color-scheme: dark;
 }
 .usage-guide *, .usage-guide *::before, .usage-guide *::after { box-sizing: border-box; }

@@ -1284,30 +1284,3 @@ func (h *UserHandler) DeleteAffiliateCodeHandler(settingService *service.Setting
 		response.Success(c, gin.H{"deleted": true})
 	}
 }
-
-// GetSubsiteApplication returns a disabled subsite application probe payload.
-// GET /api/v1/user/subsite-application
-func (h *UserHandler) GetSubsiteApplication(c *gin.Context) {
-	if _, ok := requireAuthUserID(c); !ok {
-		return
-	}
-	response.Success(c, gin.H{
-		"enabled":         false,
-		"has_application": false,
-		"owns_subsite":    false,
-		"application":     nil,
-	})
-}
-
-// GetSubsiteAdminOverview returns a disabled subsite admin overview probe payload.
-// GET /api/v1/subsite-admin/overview
-func (h *UserHandler) GetSubsiteAdminOverview(c *gin.Context) {
-	if _, ok := requireAuthUserID(c); !ok {
-		return
-	}
-	response.Success(c, gin.H{
-		"enabled":     false,
-		"has_subsite": false,
-		"subsite":     nil,
-	})
-}
