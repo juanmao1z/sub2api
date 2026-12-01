@@ -50,12 +50,23 @@ func RegisterUserRoutes(
 			user.PUT("", h.User.UpdateProfile)
 			user.GET("/aff", h.User.GetAffiliate)
 			user.POST("/aff/transfer", h.User.TransferAffiliateQuota)
+			user.POST("/aff/codes", h.User.CreateAffiliateCodeHandler(settingService))
+			user.DELETE("/aff/codes/:id", h.User.DeleteAffiliateCodeHandler(settingService))
 			user.POST("/account-bindings/email/send-code", h.User.SendEmailBindingCode)
 			user.POST("/account-bindings/email", h.User.BindEmailIdentity)
 			user.DELETE("/account-bindings/:provider", h.User.UnbindIdentity)
 			user.POST("/auth-identities/bind/start", h.User.StartIdentityBinding)
+			user.GET("/api-keys/:id/usage", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyUsage)
 			user.GET("/api-keys/:id/usage/daily", panelRateLimiter.Heavy(), h.Usage.GetMyAPIKeyDailyUsage)
+			user.GET("/api-keys/:id/secret-seal", h.APIKey.GetSecretSealHandler(settingService))
+			user.PUT("/api-keys/:id/secret-seal", h.APIKey.PutSecretSealHandler(settingService))
+			user.DELETE("/api-keys/:id/secret-seal", h.APIKey.DeleteSecretSealHandler(settingService))
+			user.POST("/api-keys/:id/reveal-authorize", h.APIKey.RevealAuthorizeHandler(h.User))
 			user.GET("/platform-quotas", h.User.GetMyPlatformQuotas)
+			user.GET("/2fa/policy", h.User.GetTwoFactorPolicyHandler(settingService))
+			user.GET("/ip-whitelist-assist", h.User.GetIPWhitelistAssist)
+			user.GET("/key-rotation-gate", h.User.GetKeyRotationGateHandler(settingService))
+			user.GET("/subsite-application", h.User.GetSubsiteApplication)
 
 			// 通知邮箱管理
 			notifyEmail := user.Group("/notify-email")
@@ -91,6 +102,10 @@ func RegisterUserRoutes(
 			security := user.Group("/security")
 			{
 				security.GET("/verification-factors", h.User.GetSecurityVerificationFactors)
+				security.GET("/summary", h.User.GetSecuritySummary)
+				security.GET("/events", h.User.GetSecurityEvents)
+				security.POST("/key-rotation-risk-ack", h.User.AcknowledgeKeyRotationRiskHandler(settingService))
+				security.PUT("/api-key-create-verification", h.User.UpdateAPIKeyCreateVerificationHandler(settingService))
 			}
 		}
 
@@ -98,10 +113,14 @@ func RegisterUserRoutes(
 		keys := authenticated.Group("/keys")
 		{
 			keys.GET("", h.APIKey.List)
+			keys.GET("/overview", h.APIKey.OverviewHandler(h.Usage))
+			keys.GET("/concurrency", h.APIKey.Concurrency)
+			keys.POST("/batch-rotate", h.APIKey.BatchRotate)
 			keys.GET("/:id", h.APIKey.GetByID)
 			keys.POST("", h.APIKey.Create)
 			keys.PUT("/:id", h.APIKey.Update)
 			keys.DELETE("/:id", h.APIKey.Delete)
+			keys.POST("/:id/block-datacenter-ips", h.APIKey.BlockDatacenterIPsHandler(settingService))
 		}
 
 		// 用户可用分组（非管理员接口）
@@ -138,8 +157,26 @@ func RegisterUserRoutes(
 		announcements := authenticated.Group("/announcements")
 		{
 			announcements.GET("", h.Announcement.List)
+			announcements.GET("/summary", h.Announcement.Summary)
+			announcements.GET("/popups", h.Announcement.Popups)
+			announcements.GET("/item/:id", h.Announcement.GetByID)
 			announcements.POST("/:id/read", h.Announcement.MarkRead)
 		}
+
+		// 分组状态关注与通知
+		groupWatch := authenticated.Group("/group-watch")
+		{
+			groupWatch.GET("/subscriptions", h.ChannelMonitorV2.GroupWatchSubscriptionsHandler(settingService))
+			groupWatch.PUT("/subscriptions/:groupId", h.ChannelMonitorV2.SubscribeGroupWatchHandler(settingService))
+			groupWatch.DELETE("/subscriptions/:groupId", h.ChannelMonitorV2.UnsubscribeGroupWatchHandler(settingService))
+			groupWatch.GET("/notifications/summary", h.ChannelMonitorV2.GroupWatchNotificationSummary)
+			groupWatch.GET("/notifications", h.ChannelMonitorV2.GroupWatchNotifications)
+			groupWatch.POST("/notifications/:id/read", h.ChannelMonitorV2.MarkGroupWatchNotificationRead)
+			groupWatch.POST("/notifications/read-all", h.ChannelMonitorV2.MarkAllGroupWatchNotificationsRead)
+		}
+
+		// Subsite 探测兼容（禁用状态）
+		authenticated.GET("/subsite-admin/overview", h.User.GetSubsiteAdminOverview)
 
 		// 卡密兑换
 		redeem := authenticated.Group("/redeem")
@@ -175,6 +212,8 @@ func RegisterUserRoutes(
 			monitorV2.GET("/matrix", h.ChannelMonitorV2.Matrix)
 			monitorV2.GET("/errors", h.ChannelMonitorV2.Errors)
 			monitorV2.GET("/users", h.ChannelMonitorV2.Users)
+			monitorV2.GET("/quality-events", h.ChannelMonitorV2.QualityEvents)
+			monitorV2.GET("/quality-events/:id/artwork", h.ChannelMonitorV2.QualityEventArtwork)
 		}
 	}
 }

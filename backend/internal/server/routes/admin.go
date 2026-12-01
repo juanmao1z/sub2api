@@ -138,6 +138,9 @@ func RegisterAdminRoutes(
 
 		// 操作审计日志
 		registerAuditLogRoutes(admin, h, stepUpAuth)
+
+		// Ops Center & v2.4.19 管理端兼容路由
+		registerOpsCenterCompatRoutes(admin, h)
 	}
 }
 
@@ -343,6 +346,9 @@ func registerUserManagementRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		users.GET("/:id/platform-quotas", h.Admin.User.GetUserPlatformQuotas)
 		users.PUT("/:id/platform-quotas", h.Admin.User.UpdateUserPlatformQuotas)
 		users.POST("/:id/platform-quotas/reset", h.Admin.User.ResetUserPlatformQuotaWindow)
+		users.GET("/:id/load", h.Admin.User.GetUserLoad)
+		users.GET("/:id/teams", h.Admin.User.ListUserTeams)
+		users.POST("/:id/reset-2fa", h.Admin.User.ResetUser2FA)
 
 		// User attribute values
 		users.GET("/:id/attributes", h.Admin.UserAttribute.GetUserAttributes)
@@ -436,6 +442,11 @@ func registerAccountRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpAu
 		accounts.GET("/:id/temp-unschedulable", h.Admin.Account.GetTempUnschedulable)
 		accounts.DELETE("/:id/temp-unschedulable", h.Admin.Account.ClearTempUnschedulable)
 		accounts.POST("/:id/schedulable", h.Admin.Account.SetSchedulable)
+		accounts.GET("/:id/credential", gin.HandlerFunc(stepUpAuth), h.Admin.Account.GetAccountCredential)
+		accounts.GET("/:id/schedulable-timers", h.Admin.Setting.ListAccountSchedulableTimers)
+		accounts.POST("/:id/schedulable-timers/preview", h.Admin.Setting.PreviewAccountSchedulableTimer)
+		accounts.POST("/:id/schedulable-timers", h.Admin.Setting.SaveAccountSchedulableTimer)
+		accounts.DELETE("/:id/schedulable-timers/:action", h.Admin.Setting.CancelAccountSchedulableTimer)
 		accounts.POST("/models/sync-upstream-preview", h.Admin.Account.SyncUpstreamModelsPreview)
 		accounts.GET("/:id/models", h.Admin.Account.GetAvailableModels)
 		accounts.POST("/:id/models/sync-upstream", h.Admin.Account.SyncUpstreamModels)
@@ -638,6 +649,17 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 		adminSettings.PUT("/web-search-emulation", h.Admin.Setting.UpdateWebSearchEmulationConfig)
 		adminSettings.POST("/web-search-emulation/test", h.Admin.Setting.TestWebSearchEmulation)
 		adminSettings.POST("/web-search-emulation/reset-usage", h.Admin.Setting.ResetWebSearchUsage)
+		// v2.4.19 主题与安全审计扩展设置
+		adminSettings.GET("/theme", h.Admin.Setting.GetTheme)
+		adminSettings.PUT("/theme", h.Admin.Setting.UpdateTheme)
+		adminSettings.GET("/gateway-ip-notice", h.Admin.Setting.GetGatewayIPNotice)
+		adminSettings.PUT("/gateway-ip-notice", h.Admin.Setting.UpdateGatewayIPNotice)
+		adminSettings.GET("/key-rotation-risk-ack", h.Admin.Setting.GetKeyRotationRiskAck)
+		adminSettings.PUT("/key-rotation-risk-ack", h.Admin.Setting.UpdateKeyRotationRiskAck)
+		adminSettings.GET("/admin-auth-probe", h.Admin.Setting.GetAdminAuthProbeSettings)
+		adminSettings.PUT("/admin-auth-probe", h.Admin.Setting.UpdateAdminAuthProbeSettings)
+		adminSettings.GET("/ip-audit", h.Admin.Setting.GetIPAudit)
+		adminSettings.POST("/ip-audit/release", h.Admin.Setting.ReleaseIPAudit)
 	}
 }
 
@@ -706,6 +728,17 @@ func registerSystemRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		system.POST("/update", h.Admin.System.PerformUpdate)
 		system.POST("/rollback", h.Admin.System.Rollback)
 		system.POST("/restart", h.Admin.System.RestartService)
+
+		mihomo := system.Group("/mihomo")
+		{
+			mihomo.GET("", h.Admin.Setting.GetMihomoStatus)
+			mihomo.POST("", h.Admin.Setting.ActionMihomo)
+			mihomo.PUT("/download-mode", h.Admin.Setting.UpdateMihomoDownloadMode)
+			mihomo.PUT("/exposure", h.Admin.Setting.UpdateMihomoExposure)
+			mihomo.POST("/nodes/static-proxies", h.Admin.Setting.CreateMihomoStaticProxies)
+			mihomo.POST("/nodes/static-proxies/remove", h.Admin.Setting.RemoveMihomoStaticProxies)
+			mihomo.POST("/nodes/:name/:action", h.Admin.Setting.ActionMihomoNode)
+		}
 	}
 }
 
@@ -740,8 +773,13 @@ func registerUsageRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		usage.GET("/search-users", h.Admin.Usage.SearchUsers)
 		usage.GET("/search-api-keys", h.Admin.Usage.SearchAPIKeys)
 		usage.GET("/cleanup-tasks", h.Admin.Usage.ListCleanupTasks)
+		usage.POST("/cleanup-tasks/preview", h.Admin.Usage.PreviewCleanupTask)
 		usage.POST("/cleanup-tasks", h.Admin.Usage.CreateCleanupTask)
 		usage.POST("/cleanup-tasks/:id/cancel", h.Admin.Usage.CancelCleanupTask)
+		usage.GET("/traffic", h.Admin.Usage.GetTraffic)
+		usage.GET("/traffic/health", h.Admin.Usage.GetTrafficHealth)
+		usage.GET("/traffic/keys", h.Admin.Usage.SearchTrafficKeys)
+		usage.GET("/connections", h.Admin.Usage.ListConnections)
 	}
 }
 
@@ -814,7 +852,10 @@ func registerChannelRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		channels.GET("", h.Admin.Channel.List)
 		channels.GET("/model-pricing", h.Admin.Channel.GetModelDefaultPricing)
 		channels.GET("/pricing/sync-models", h.Admin.Channel.SyncPricingModels)
+		channels.GET("/operations/snapshot", h.Admin.Channel.GetChannelOperationsSnapshot)
 		channels.GET("/:id", h.Admin.Channel.GetByID)
+		channels.GET("/:id/operations", h.Admin.Setting.GetChannelOperations)
+		channels.POST("/:id/operations", h.Admin.Setting.MutateChannelOperations)
 		channels.POST("", h.Admin.Channel.Create)
 		channels.PUT("/:id", h.Admin.Channel.Update)
 		channels.DELETE("/:id", h.Admin.Channel.Delete)
@@ -864,6 +905,8 @@ func registerAffiliateRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 			users.POST("/batch-rate", h.Admin.Affiliate.BatchSetRate)
 			users.GET("/:user_id/overview", h.Admin.Affiliate.GetUserOverview)
 			users.POST("/:user_id/withdraw", h.Admin.Affiliate.WithdrawQuota)
+			users.POST("/:user_id/codes", h.Admin.Affiliate.CreateUserAffiliateCode)
+			users.DELETE("/:user_id/codes", h.Admin.Affiliate.DeleteUserAffiliateCode)
 			users.PUT("/:user_id", h.Admin.Affiliate.UpdateUserSettings)
 			users.DELETE("/:user_id", h.Admin.Affiliate.ClearUserSettings)
 		}
@@ -928,5 +971,122 @@ func channelMonitorModeV2Guard(settingService *service.SettingService) gin.Handl
 			return
 		}
 		c.Next()
+	}
+}
+
+func registerOpsCenterCompatRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	admin.GET("/model-plaza", h.Admin.Channel.GetAdminModelPlaza)
+
+	accountOps := admin.Group("/account-ops")
+	{
+		accountOps.GET("/config", h.Admin.Setting.GetAccountOpsConfig)
+		accountOps.PUT("/notification-settings", h.Admin.Setting.UpdateAccountOpsNotificationSettings)
+		accountOps.PUT("/rules/batch", h.Admin.Setting.BatchUpdateAccountOpsRules)
+		accountOps.GET("/groups", h.Admin.Setting.GetAccountOpsGroups)
+		accountOps.PUT("/groups", h.Admin.Setting.UpdateAccountOpsGroups)
+		accountOps.PUT("/webhooks/:id", h.Admin.Setting.UpsertAccountOpsWebhook)
+		accountOps.DELETE("/webhooks/:id", h.Admin.Setting.DeleteAccountOpsWebhook)
+		accountOps.POST("/webhooks/:id/test", h.Admin.Setting.TestAccountOpsWebhook)
+		accountOps.POST("/admin-defaults/:channel/test", h.Admin.Setting.TestAccountOpsAdminDefault)
+		accountOps.GET("/threshold-accounts", h.Admin.Account.ListAccountOpsThresholdAccounts)
+		accountOps.GET("/alerts", h.Admin.Setting.ListAccountOpsAlerts)
+	}
+
+	opsAuto := admin.Group("/ops-automation")
+	{
+		opsAuto.GET("", h.Admin.Setting.GetOpsAutomation)
+		opsAuto.PUT("", h.Admin.Setting.UpdateOpsAutomation)
+		opsAuto.GET("/reasoning", h.Admin.Setting.ListOpsAutomationReasoning)
+		opsAuto.PUT("/reasoning", h.Admin.Setting.UpsertOpsAutomationReasoning)
+		opsAuto.POST("/reasoning/:id/run", h.Admin.Setting.RunOpsAutomationReasoning)
+		opsAuto.GET("/reasoning/:id/ownership", h.Admin.Setting.GetOpsAutomationReasoningOwnership)
+		opsAuto.POST("/reasoning/:id/ownership", h.Admin.Setting.UpdateOpsAutomationReasoningOwnership)
+	}
+
+	credGuard := admin.Group("/credential-guard")
+	{
+		credGuard.GET("", h.Admin.Setting.ListCredentialGuard)
+		credGuard.PUT("/:id", h.Admin.Setting.SaveCredentialGuard)
+		credGuard.POST("/:id/probe", h.Admin.Setting.ProbeCredentialGuard)
+		credGuard.POST("/:id/relogin", h.Admin.Setting.ReloginCredentialGuard)
+	}
+
+	excelGrants := admin.Group("/excel-grants")
+	{
+		excelGrants.GET("", h.Admin.Setting.ListExcelGrants)
+		excelGrants.PUT("/:id", h.Admin.Setting.SaveExcelGrant)
+		excelGrants.POST("/:id/authorize", h.Admin.Setting.AuthorizeExcelGrant)
+		excelGrants.POST("/:id/callback", h.Admin.Setting.CallbackExcelGrant)
+	}
+
+	admin.GET("/serverless", h.Admin.Setting.GetServerless)
+	admin.PUT("/serverless", h.Admin.Setting.UpdateServerless)
+
+	admin.GET("/quality-check/groups", h.Admin.Setting.ListQualityCheckGroups)
+	admin.PUT("/quality-check/groups/:id", h.Admin.Setting.UpdateQualityCheckGroup)
+
+	secPenalties := admin.Group("/security-penalties")
+	{
+		secPenalties.GET("/config", h.Admin.Setting.GetSecurityPenaltiesConfig)
+		secPenalties.PUT("/config", h.Admin.Setting.UpdateSecurityPenaltiesConfig)
+		secPenalties.GET("/events", h.Admin.Setting.ListSecurityPenaltiesEvents)
+		secPenalties.POST("/:user_id/release", h.Admin.Setting.ReleaseSecurityPenalty)
+	}
+
+	reqCaptures := admin.Group("/request-captures")
+	{
+		reqCaptures.GET("", h.Admin.Setting.ListRequestCaptures)
+		reqCaptures.POST("", h.Admin.Setting.CreateRequestCapture)
+		reqCaptures.GET("/config", h.Admin.Setting.GetRequestCapturesConfig)
+		reqCaptures.PUT("/config", h.Admin.Setting.UpdateRequestCapturesConfig)
+		reqCaptures.GET("/sensitive-access", h.Admin.Setting.SensitiveAccessRequestCapture)
+		reqCaptures.PUT("/small/config", h.Admin.Setting.UpdateSmallRequestCaptureConfig)
+		reqCaptures.GET("/small/stats", h.Admin.Setting.GetSmallRequestCaptureStats)
+		reqCaptures.GET("/small", h.Admin.Setting.ListSmallRequestCaptures)
+		reqCaptures.DELETE("/small", h.Admin.Setting.ClearSmallRequestCaptures)
+		reqCaptures.GET("/small/:id", h.Admin.Setting.GetSmallRequestCaptureDetail)
+		reqCaptures.POST("/:id/stop", h.Admin.Setting.StopRequestCapture)
+		reqCaptures.DELETE("/:id", h.Admin.Setting.DeleteRequestCapture)
+		reqCaptures.GET("/:id/requests", h.Admin.Setting.ListRequestCaptureRequests)
+		reqCaptures.GET("/:id/requests/:req_id", h.Admin.Setting.GetRequestCaptureRequest)
+		reqCaptures.GET("/:id/requests/:req_id/content/:part", h.Admin.Setting.GetRequestCaptureContent)
+		reqCaptures.GET("/:id/export", h.Admin.Setting.ExportRequestCapture)
+		reqCaptures.GET("/:id/requests/:req_id/export", h.Admin.Setting.ExportRequestCapture)
+	}
+
+	upMon := admin.Group("/upstream-monitor")
+	{
+		upMon.GET("/overview", h.Admin.Setting.GetUpstreamMonitorOverview)
+		upMon.GET("/channels", h.Admin.Setting.ListUpstreamMonitorChannels)
+		upMon.POST("/channels", h.Admin.Setting.CreateUpstreamMonitorChannel)
+		upMon.PUT("/channels/:id", h.Admin.Setting.UpdateUpstreamMonitorChannel)
+		upMon.DELETE("/channels/:id", h.Admin.Setting.DeleteUpstreamMonitorChannel)
+		upMon.POST("/channels/:id/login", h.Admin.Setting.UpstreamMonitorChannelAction("login"))
+		upMon.GET("/channels/:id/balance", h.Admin.Setting.UpstreamMonitorChannelAction("balance"))
+		upMon.POST("/channels/:id/announcements/sync", h.Admin.Setting.UpstreamMonitorChannelAction("sync_announcements"))
+		upMon.GET("/channels/:id/api-keys", h.Admin.Setting.UpstreamMonitorChannelAction("list_paginated"))
+		upMon.GET("/channels/:id/api-key-groups", h.Admin.Setting.UpstreamMonitorChannelAction("list_groups"))
+		upMon.POST("/channels/:id/api-keys", h.Admin.Setting.UpstreamMonitorChannelAction("create_api_key"))
+		upMon.PUT("/channels/:id/api-keys/:key_id", h.Admin.Setting.UpstreamMonitorChannelAction("update_api_key"))
+		upMon.DELETE("/channels/:id/api-keys/:key_id", h.Admin.Setting.UpstreamMonitorChannelAction("delete_api_key"))
+		upMon.POST("/channels/:id/api-keys/:key_id/reveal", h.Admin.Setting.UpstreamMonitorChannelAction("reveal_api_key"))
+		upMon.GET("/channels/:id/recharge", h.Admin.Setting.UpstreamMonitorChannelAction("list_paginated"))
+		upMon.POST("/channels/:id/recharge", h.Admin.Setting.UpstreamMonitorChannelAction("recharge"))
+		upMon.POST("/channels/:id/redeem", h.Admin.Setting.UpstreamMonitorChannelAction("redeem"))
+		upMon.GET("/channels/:id/subscriptions", h.Admin.Setting.UpstreamMonitorChannelAction("list_paginated"))
+		upMon.GET("/channels/:id/subscriptions/usage", h.Admin.Setting.UpstreamMonitorChannelAction("subscriptions_usage"))
+		upMon.POST("/channels/:id/subscriptions", h.Admin.Setting.UpstreamMonitorChannelAction("create_subscription"))
+		upMon.GET("/announcements", h.Admin.Setting.ListUpstreamMonitorAnnouncements)
+		upMon.GET("/accounts", h.Admin.Setting.ListUpstreamMonitorAccounts)
+		upMon.GET("/accounts/:id/history", h.Admin.Setting.GetUpstreamMonitorAccountHistory)
+		upMon.GET("/trend", h.Admin.Setting.GetUpstreamMonitorTrend)
+		upMon.GET("/rate-changes", h.Admin.Setting.ListUpstreamMonitorRateChanges)
+		upMon.GET("/alerts", h.Admin.Setting.ListUpstreamMonitorAlerts)
+		upMon.POST("/alerts/:id/ack", h.Admin.Setting.AckUpstreamMonitorAlert)
+		upMon.GET("/alert-rules", h.Admin.Setting.ListUpstreamMonitorAlertRules)
+		upMon.PUT("/alert-rules", h.Admin.Setting.UpsertUpstreamMonitorAlertRules)
+		upMon.DELETE("/alert-rules/:id", h.Admin.Setting.DeleteUpstreamMonitorAlertRule)
+		upMon.GET("/export", h.Admin.Setting.ExportUpstreamMonitor)
+		upMon.POST("/sample", h.Admin.Setting.SampleUpstreamMonitor)
 	}
 }

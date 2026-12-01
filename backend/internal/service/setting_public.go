@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -12,6 +13,15 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
+)
+
+const (
+	// Theme customization keys persisted in settings.
+	SettingKeyThemePrimary     = "theme_primary"
+	SettingKeyThemeNeutral     = "theme_neutral"
+	SettingKeyThemeRadius      = "theme_radius"
+	SettingKeyThemeFont        = "theme_font"
+	SettingKeyThemeDefaultMode = "theme_default_mode"
 )
 
 func normalizeLoginAgreementMode(raw string) string {
@@ -242,6 +252,11 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAffiliateEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
+		SettingKeyThemePrimary,
+		SettingKeyThemeNeutral,
+		SettingKeyThemeRadius,
+		SettingKeyThemeFont,
+		SettingKeyThemeDefaultMode,
 	}
 
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
@@ -297,6 +312,13 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	var balanceLowNotifyThreshold float64
 	if v, err := strconv.ParseFloat(settings[SettingKeyBalanceLowNotifyThreshold], 64); err == nil && v >= 0 {
 		balanceLowNotifyThreshold = v
+	}
+
+	themeRadius := 0.5
+	if raw := strings.TrimSpace(settings[SettingKeyThemeRadius]); raw != "" {
+		if v, err := strconv.ParseFloat(raw, 64); err == nil && v >= 0 && v <= 2 {
+			themeRadius = v
+		}
 	}
 
 	return &PublicSettings{
@@ -379,11 +401,11 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
 
-		ThemePrimary:                       "black",
-		ThemeNeutral:                       "neutral",
-		ThemeRadius:                        0.5,
-		ThemeFont:                          "system",
-		ThemeDefaultMode:                   "light",
+		ThemePrimary:                       s.getStringOrDefault(settings, SettingKeyThemePrimary, "black"),
+		ThemeNeutral:                       s.getStringOrDefault(settings, SettingKeyThemeNeutral, "neutral"),
+		ThemeRadius:                        themeRadius,
+		ThemeFont:                          s.getStringOrDefault(settings, SettingKeyThemeFont, "system"),
+		ThemeDefaultMode:                   s.getStringOrDefault(settings, SettingKeyThemeDefaultMode, "light"),
 		CryptoEnabled:                      false,
 		TeamsEnabled:                       false,
 		SubsiteSelfApplyEnabled:            false,
@@ -888,4 +910,89 @@ func parseCustomMenuItemURLs(raw string) []string {
 		}
 	}
 	return urls
+}
+
+// GetRawSetting reads a single setting value, returning ("", false, nil) when absent.
+func (s *SettingService) GetRawSetting(ctx context.Context, key string) (string, bool, error) {
+	if s == nil || s.settingRepo == nil {
+		return "", false, fmt.Errorf("setting service not available")
+	}
+	val, err := s.settingRepo.GetValue(ctx, key)
+	if err != nil {
+		if errors.Is(err, ErrSettingNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return val, true, nil
+}
+
+// SetRawSetting persists a single setting key-value pair and triggers onUpdate if configured.
+func (s *SettingService) SetRawSetting(ctx context.Context, key, value string) error {
+	if s == nil || s.settingRepo == nil {
+		return fmt.Errorf("setting service not available")
+	}
+	if err := s.settingRepo.Set(ctx, key, value); err != nil {
+		return err
+	}
+	if s.onUpdate != nil {
+		s.onUpdate()
+	}
+	return nil
+}
+
+// GetRawSettings reads multiple setting values by key.
+func (s *SettingService) GetRawSettings(ctx context.Context, keys []string) (map[string]string, error) {
+	if s == nil || s.settingRepo == nil {
+		return nil, fmt.Errorf("setting service not available")
+	}
+	return s.settingRepo.GetMultiple(ctx, keys)
+}
+
+// SetRawSettings persists multiple setting key-value pairs and triggers onUpdate if configured.
+func (s *SettingService) SetRawSettings(ctx context.Context, updates map[string]string) error {
+	if s == nil || s.settingRepo == nil {
+		return fmt.Errorf("setting service not available")
+	}
+	if len(updates) == 0 {
+		return nil
+	}
+	if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
+		return err
+	}
+	if s.onUpdate != nil {
+		s.onUpdate()
+	}
+	return nil
+}
+
+// DeleteRawSetting removes a setting key, treating ErrSettingNotFound as nil.
+func (s *SettingService) DeleteRawSetting(ctx context.Context, key string) error {
+	if s == nil || s.settingRepo == nil {
+		return fmt.Errorf("setting service not available")
+	}
+	err := s.settingRepo.Delete(ctx, key)
+	if errors.Is(err, ErrSettingNotFound) {
+		return nil
+	}
+	if err == nil && s.onUpdate != nil {
+		s.onUpdate()
+	}
+	return err
+}
+
+// AdminDisableTotp disables TOTP for a user via admin reset without requiring user password or email code.
+func (s *TotpService) AdminDisableTotp(ctx context.Context, userID int64) error {
+	if s == nil || s.userRepo == nil {
+		return fmt.Errorf("totp service not available")
+	}
+	return s.userRepo.DisableTotp(ctx, userID)
+}
+
+// AdminDisableTotp disables TOTP for a user directly on the user repository when TotpService is unavailable.
+func (s *UserService) AdminDisableTotp(ctx context.Context, userID int64) error {
+	if s == nil || s.userRepo == nil {
+		return fmt.Errorf("user service not available")
+	}
+	return s.userRepo.DisableTotp(ctx, userID)
 }
