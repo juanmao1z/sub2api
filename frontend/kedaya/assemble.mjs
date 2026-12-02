@@ -259,22 +259,10 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     'c.isAdmin&&!$.value&&F.push({label:n("nav.github"),icon:"i-lucide-github",to:qS,target:"_blank"}),',
     '',
     'Remove GitHub external link from the user dropdown menu.');
-  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
-    '(le=A.value)!=null&&le.html_url&&A.value.html_url!=="#"?(S(),ee(ne,{key:2,to:A.value.html_url,target:"_blank",color:"neutral",variant:"link",size:"xs",block:"","trailing-icon":"i-lucide-external-link",label:h(t)("version.viewChangelog")},null,8,["to","label"])):re("",!0)',
-    're("",!0)',
-    'Remove GitHub changelog link from VersionBadge.');
-  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
-    '(ue=A.value)!=null&&ue.html_url&&A.value.html_url!=="#"?(S(),ee(ne,{key:0,to:A.value.html_url,target:"_blank",color:"neutral",variant:"ghost",block:"",icon:"i-lucide-github",label:h(t)("version.viewRelease")},null,8,["to","label"])):re("",!0)',
-    're("",!0)',
-    'Remove GitHub release link from VersionBadge.');
   patch(outputDir, changes, 'assets/HomeView-CFR1Cxis.js',
     're.value?g("",!0):(r(),m("a",{key:3,href:o(pe),target:"_blank",rel:"noopener noreferrer",class:"inline-flex min-h-11 items-center rounded-sm px-1 text-xs text-muted transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0"}," GitHub ",8,Io))',
     'g("",!0)',
     'Remove GitHub link from the home page footer.');
-  patch(outputDir, changes, 'assets/KeyUsageView-CrgB4dV6.js',
-    'xe.value?g("",!0):(i(),n("a",{key:3,href:d(ge),target:"_blank",rel:"noopener noreferrer",class:"inline-flex min-h-11 items-center rounded-md px-1 text-sm text-muted transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0"},"GitHub",8,ra))',
-    'g("",!0)',
-    'Remove GitHub link from the key usage page footer.');
 
   const releaseDigest = createHash('sha256')
     .update(hash(fileURLToPath(import.meta.url)))
