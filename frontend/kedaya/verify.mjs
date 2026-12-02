@@ -118,7 +118,7 @@ test('production adaptations preserve real Sub2API contracts', () => {
   assert.ok(subsiteAdmin.includes('_sub2api-verify'));
   assert.ok(!profile.includes('d(Yi)'));
   assert.ok(!profile.includes('d(St)'));
-  for (const forbidden of ['nav.subsiteManagement', 'nav.openSubsite', 'nav.subsiteAdmin', '/user/subsite-application', '/subsite-admin/overview', 'nav.cryptoDeposit', 'nav.cryptoDeposits', './DepositView-CLYtqfl8.js', 'AdminCrypto']) {
+  for (const forbidden of ['nav.subsiteManagement', 'nav.openSubsite', 'nav.subsiteAdmin', '/user/subsite-application', '/subsite-admin/overview', 'nav.cryptoDeposit', 'nav.cryptoDeposits', './DepositView-CLYtqfl8.js', 'AdminCrypto', 'nav.github', 'i-lucide-github', 'version.viewRelease', 'version.viewChangelog']) {
     assert.ok(!entry.includes(forbidden), `entry should not contain ${forbidden}`);
   }
   assert.ok(entry.includes('{path:"/admin/subsites",redirect:"/admin/dashboard"}'));
@@ -136,6 +136,16 @@ test('production adaptations preserve real Sub2API contracts', () => {
     const customPage = fs.readFileSync(outputPath(customPagePath), 'utf8');
     assert.ok(!customPage.includes('customPage.openInNewTab'), `${customPagePath} must not render openInNewTab`);
     assert.ok(!customPage.includes('custom-open-fab'), `${customPagePath} must not contain custom-open-fab`);
+  }
+  for (const homePath of ['/assets/HomeView-CFR1Cxis.js', `${manifest.releasePrefix}/assets/HomeView-CFR1Cxis.js`]) {
+    const home = fs.readFileSync(outputPath(homePath), 'utf8');
+    assert.ok(!home.includes('" GitHub "'), `${homePath} must not render GitHub footer link`);
+    assert.ok(!home.includes('href:o(pe)'), `${homePath} must not bind GitHub URL`);
+  }
+  for (const keyUsagePath of ['/assets/KeyUsageView-CrgB4dV6.js', `${manifest.releasePrefix}/assets/KeyUsageView-CrgB4dV6.js`]) {
+    const keyUsage = fs.readFileSync(outputPath(keyUsagePath), 'utf8');
+    assert.ok(!keyUsage.includes('"GitHub"'), `${keyUsagePath} must not render GitHub footer link`);
+    assert.ok(!keyUsage.includes('href:d(ge)'), `${keyUsagePath} must not bind GitHub URL`);
   }
 });
 
