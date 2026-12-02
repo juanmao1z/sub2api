@@ -19,6 +19,10 @@ import (
 // @brief Fixed timezone and percentage for the site's completed daily token leaderboard.
 const leaderboardRewardTimezone = "Asia/Shanghai"
 
+const leaderboardRewardRefreshCheckSQL = `SELECT EXISTS (SELECT 1 FROM custom_leaderboard.refresh_runs
+ WHERE bucket_date=$1::date AND status='success' AND message IN ('tokens-v2:Asia/Shanghai', 'tokens-v3:Asia/Shanghai')
+ AND finished_at >= (($1::date + 1)::timestamp AT TIME ZONE 'Asia/Shanghai'))`
+
 // @brief One published winner and their exact decimal balance spend and reward.
 type LeaderboardRewardWinner struct {
 	Rank     int    `json:"rank"`
@@ -120,9 +124,7 @@ func (s *LeaderboardRewardService) preview(ctx context.Context, tx *sql.Tx, day,
 		return nil, infraerrors.Conflict("REWARD_NOT_READY", "排行榜统计尚未就绪，请稍后重试")
 	}
 	var fresh bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM custom_leaderboard.refresh_runs
- WHERE bucket_date=$1::date AND status='success' AND message='tokens-v2:Asia/Shanghai'
- AND finished_at >= (($1::date + 1)::timestamp AT TIME ZONE 'Asia/Shanghai'))`, day).Scan(&fresh); err != nil {
+	if err := tx.QueryRowContext(ctx, leaderboardRewardRefreshCheckSQL, day).Scan(&fresh); err != nil {
 		return nil, err
 	}
 	if !fresh {

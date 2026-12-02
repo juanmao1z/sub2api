@@ -132,6 +132,11 @@ test('production adaptations preserve real Sub2API contracts', () => {
   assert.ok(!manifest.publishedAssets.some(asset => asset.file.includes('ticket-admin.js')));
   assert.ok(!fs.existsSync(outputPath(`${manifest.releasePrefix}/ticket-admin.js`)));
   assert.ok(!fs.existsSync(outputPath('integration/ticket-admin.js')));
+  for (const customPagePath of ['/assets/CustomPageView-Cwy9O-Gm.js', `${manifest.releasePrefix}/assets/CustomPageView-Cwy9O-Gm.js`]) {
+    const customPage = fs.readFileSync(outputPath(customPagePath), 'utf8');
+    assert.ok(!customPage.includes('customPage.openInNewTab'), `${customPagePath} must not render openInNewTab`);
+    assert.ok(!customPage.includes('custom-open-fab'), `${customPagePath} must not contain custom-open-fab`);
+  }
 });
 
 test('channel status card uses selected-window aggregate metrics and health', () => {
