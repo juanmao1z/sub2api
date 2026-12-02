@@ -174,19 +174,32 @@ test('published assets contain no captured-site or review-only markers', () => {
   }
 });
 
-test('guide aliases and owned canvas application are published with matching digests', () => {
-  const entry = fs.readFileSync(outputPath(review.script), 'utf8');
-  const usageGuide = fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/usage-guide.js`), 'utf8');
-  assert.ok(entry.includes('path:"/usage-guide"'));
-  assert.ok(entry.includes('"/custom/cc-switch-guide"'));
-  assert.ok(entry.includes('import("./usage-guide.js")'));
-  assert.ok(usageGuide.includes('./vendor-vue-Dtyh2cVH.js'));
-  assert.ok(usageGuide.includes('aa as onBeforeUnmount'));
-  assert.ok(usageGuide.includes("from './index-gnmxfJ34.js'"));
-  assert.ok(usageGuide.includes('x as AppLayout'));
+test('legacy guide aliases redirect to docs and owned canvas application is published with matching digests', () => {
+  const entry = fs.readFileSync(outputPath('/assets/index-gnmxfJ34.js'), 'utf8');
+  const releaseEntry = fs.readFileSync(outputPath(review.script), 'utf8');
+  for (const forbiddenAsset of [
+    '/assets/usage-guide.js',
+    '/assets/usage-guide.css',
+    `${manifest.releasePrefix}/assets/usage-guide.js`,
+    `${manifest.releasePrefix}/assets/usage-guide.css`,
+  ]) {
+    assert.ok(!fs.existsSync(outputPath(forbiddenAsset)), `${forbiddenAsset} must not exist`);
+  }
+  assert.ok(!manifest.publishedAssets.some(item => item.file.includes('usage-guide.')), 'publishedAssets must not include usage-guide');
+  assert.ok(!review.styles.some(style => style.includes('usage-guide.')), 'review.styles must not include usage-guide.css');
+  for (const bundle of [entry, releaseEntry]) {
+    assert.ok(!bundle.includes('label:"使用说明"'));
+    assert.ok(!bundle.includes('import("./usage-guide.js")'));
+    assert.ok(bundle.includes('{path:"/usage-guide",alias:["/guide","/guides","/help","/usage-instructions","/custom/cc-switch-guide","/custom/cc-switch-codex"],redirect:"/docs?page=quick-start"}'));
+    assert.ok(bundle.includes('path:"/docs"'));
+    assert.ok(bundle.includes('nav.docs'));
+  }
+  const docsAsset = manifest.publishedAssets.find(item => item.file === `${manifest.releasePrefix}/assets/DocsView-DKRC5BqW.js`);
+  assert.ok(docsAsset, 'DocsView-DKRC5BqW.js must be published');
+  assert.equal(sha256(outputPath(docsAsset.file)), docsAsset.sha256, docsAsset.file);
   const canvasAssets = manifest.publishedAssets.filter(item => item.file.startsWith('/canvas/'));
   assert.ok(canvasAssets.length > 0, 'published /canvas/ assets must not be empty');
-  for (const required of ['/canvas/index.html', '/canvas/config.js', '/canvas/theme-init.js', `${manifest.releasePrefix}/assets/usage-guide.js`]) {
+  for (const required of ['/canvas/index.html', '/canvas/config.js', '/canvas/theme-init.js']) {
     const asset = manifest.publishedAssets.find(item => item.file === required);
     assert.ok(asset, required);
     assert.equal(sha256(outputPath(required)), asset.sha256, required);

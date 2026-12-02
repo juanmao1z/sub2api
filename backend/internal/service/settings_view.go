@@ -171,6 +171,7 @@ type SystemSettings struct {
 	CyberSessionBlockEnabled     bool
 	CyberPolicyUserAllowlist     string
 	CyberSessionBlockTTLSeconds  int
+	TeamsEnabled                 bool
 	AffiliateEnabled             bool
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int

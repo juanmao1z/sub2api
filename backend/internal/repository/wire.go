@@ -67,6 +67,10 @@ func ProvideTicketRepository(db *sql.DB) service.TicketRepository {
 	return NewTicketRepository(db)
 }
 
+func ProvideTeamRepository(db *sql.DB) service.TeamRepository {
+	return NewTeamRepository(db)
+}
+
 // ProviderSet is the Wire provider set for all repositories
 var ProviderSet = wire.NewSet(
 	NewUserRepository,
@@ -111,6 +115,7 @@ var ProviderSet = wire.NewSet(
 	NewChannelMonitorRequestTemplateRepository,
 	NewContentModerationRepository,
 	ProvideTicketRepository,
+	ProvideTeamRepository,
 	NewAffiliateRepository,
 	NewUserPlatformQuotaRepository,     // T14: user × platform quota
 	NewUserPlatformQuotaServiceAdapter, // T14: adapter → service.UserPlatformQuotaRepository

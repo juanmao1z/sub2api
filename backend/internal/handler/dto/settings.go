@@ -344,6 +344,7 @@ type SystemSettings struct {
 	CyberSessionBlockTTLSeconds int    `json:"cyber_session_block_ttl_seconds"`
 
 	// Affiliate (邀请返利) feature switch
+	TeamsEnabled     bool `json:"teams_enabled"`
 	AffiliateEnabled bool `json:"affiliate_enabled"`
 
 	// OpenAI fast/flex policy

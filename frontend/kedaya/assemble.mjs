@@ -91,11 +91,6 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
         .sort()
     : [];
   copyTree(canvasDir, path.join(outputDir, 'canvas'), copied);
-  for (const file of ['usage-guide.js', 'usage-guide.css']) {
-    const source = path.join(root, 'runtime', file);
-    if (!fs.existsSync(source)) throw new Error(`Missing guide source: ${file}`);
-    fs.copyFileSync(source, path.join(outputDir, 'assets', file));
-  }
   fs.writeFileSync(path.join(outputDir, 'index.html'), fs.readFileSync(path.join(baseDir, 'index.html')));
 
   patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
@@ -151,12 +146,8 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     'Color card timeline bars by semantic health status: green, yellow, red, and neutral gray.');
   patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
     '{path:"/batch-image",name:"BatchImageGuide",',
-    '{path:"/usage-guide",alias:["/guide","/guides","/help","/usage-instructions","/custom/cc-switch-guide","/custom/cc-switch-codex"],name:"UsageGuide",component:()=>import("./usage-guide.js"),meta:{requiresAuth:!0,requiresAdmin:!1,title:"使用说明"}},{path:"/batch-image",name:"BatchImageGuide",',
-    'Register a first-party usage guide with stable legacy aliases.');
-  patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
-    '],{path:"/keys",label:t("nav.apiKeys"),icon:"i-lucide-key-round"},{path:"/usage"',
-    '],{path:"/usage-guide",label:"使用说明",icon:"i-lucide-book-open"},{path:"/keys",label:t("nav.apiKeys"),icon:"i-lucide-key-round"},{path:"/usage"',
-    'Expose the first-party usage guide in the existing console navigation.');
+    '{path:"/usage-guide",alias:["/guide","/guides","/help","/usage-instructions","/custom/cc-switch-guide","/custom/cc-switch-codex"],redirect:"/docs?page=quick-start"},{path:"/batch-image",name:"BatchImageGuide",',
+    'Redirect legacy usage guide paths to the built-in docs quick-start page.');
   patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
     'O.visibility==="user"&&O.id!==oE',
     'O.visibility==="user"&&O.id!==oE&&O.id!=="cc-switch-guide"&&O.id!=="cc-switch-codex"',
@@ -283,8 +274,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   fs.writeFileSync(preloadFile, preloadCode, 'utf8');
 
   const publishedAssets = [];
-  // Guide modules are published under assets/ beside their console imports.
-  for (const file of fs.readdirSync(path.join(root, 'runtime')).filter(file => !file.startsWith('usage-guide.')).sort()) {
+  for (const file of fs.readdirSync(path.join(root, 'runtime')).sort()) {
     publishedAssets.push({ file: `${releasePrefix}/${file}`, sha256: hash(path.join(releaseDirectory, file)) });
   }
   copyTree(nativeDir, path.join(releaseDirectory, 'native'), copied);
@@ -295,11 +285,6 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
     fs.copyFileSync(path.join(outputDir, asset.path.slice(1)), target);
     publishedAssets.push({ file: releasePrefix + asset.path, sha256: hash(target) });
   }
-  for (const file of ['usage-guide.js', 'usage-guide.css']) {
-    const target = path.join(releaseDirectory, 'assets', file);
-    fs.copyFileSync(path.join(outputDir, 'assets', file), target);
-    publishedAssets.push({ file: `${releasePrefix}/assets/${file}`, sha256: hash(target) });
-  }
   for (const file of canvasFiles) {
     publishedAssets.push({ file: `/canvas/${file}`, sha256: hash(path.join(outputDir, 'canvas', file)) });
   }
@@ -307,7 +292,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   const entries = {
     review: {
       script: releasePrefix + baseEntry.script,
-      styles: baseEntry.styles.map(file => releasePrefix + file).concat(`${releasePrefix}/console.css`, `${releasePrefix}/assets/usage-guide.css`),
+      styles: baseEntry.styles.map(file => releasePrefix + file).concat(`${releasePrefix}/console.css`),
     },
     native: {
       script: `${releasePrefix}/native/${nativeEntry.script.replace(/^\.?\//, '')}`,

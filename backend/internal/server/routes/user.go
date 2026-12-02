@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"strings"
+
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -24,6 +26,54 @@ func RegisterUserRoutes(
 	authenticated.Use(panelRateLimiter.Global())
 	// 用户管理面变更类操作入审计（含 TOTP 启用/禁用、step-up 验证、密码修改等安全事件）
 	authenticated.Use(gin.HandlerFunc(auditLog))
+	if h != nil && h.Team != nil {
+		optionalPreviewAuth := func(c *gin.Context) {
+			if strings.TrimSpace(c.GetHeader("Authorization")) != "" && jwtAuth != nil {
+				gin.HandlerFunc(jwtAuth)(c)
+				return
+			}
+			c.Next()
+		}
+		v1.GET("/teams/invitations/preview",
+			panelRateLimiter.PublicIP(),
+			optionalPreviewAuth,
+			middleware.BackendModeUserGuard(settingService),
+			h.Team.PreviewInvitation,
+		)
+
+		teams := authenticated.Group("/teams")
+		{
+			teams.GET("", h.Team.ListMyTeams)
+			teams.POST("", h.Team.Create)
+			teams.GET("/invitations/mine", h.Team.ListMyInvitations)
+			teams.POST("/invitations/accept", h.Team.AcceptInvitationByToken)
+			teams.POST("/invitations/:inviteId/accept", h.Team.AcceptInvitationByID)
+			teams.POST("/invitations/:inviteId/decline", h.Team.DeclineInvitation)
+			teams.GET("/:id", h.Team.GetDetail)
+			teams.PATCH("/:id", h.Team.Update)
+			teams.DELETE("/:id", h.Team.Dissolve)
+			teams.POST("/:id/wallet/deposit", h.Team.Deposit)
+			teams.POST("/:id/wallet/withdraw", h.Team.Withdraw)
+			teams.GET("/:id/wallet/ledger", h.Team.ListLedger)
+			teams.GET("/:id/members", h.Team.ListMembers)
+			teams.PATCH("/:id/members/:userId", h.Team.UpdateMember)
+			teams.POST("/:id/members/:userId/reset-quota", h.Team.ResetMemberQuota)
+			teams.DELETE("/:id/members/:userId", h.Team.RemoveMember)
+			teams.POST("/:id/leave", h.Team.Leave)
+			teams.POST("/:id/transfer-ownership", h.Team.TransferOwnership)
+			teams.GET("/:id/invitations", h.Team.ListInvitations)
+			teams.POST("/:id/invitations", h.Team.CreateInvitation)
+			teams.DELETE("/:id/invitations/:inviteId", h.Team.RevokeInvitation)
+			teams.GET("/:id/usage", panelRateLimiter.Heavy(), h.Team.ListUsage)
+			teams.GET("/:id/usage/summary", panelRateLimiter.Heavy(), h.Team.GetUsageSummary)
+			teams.GET("/:id/usage/members", panelRateLimiter.Heavy(), h.Team.GetMemberUsageBreakdown)
+			teams.GET("/:id/api-keys", h.Team.ListAPIKeys)
+			teams.POST("/:id/api-keys", h.Team.CreateAPIKey)
+			teams.PUT("/:id/api-keys/:keyId", h.Team.UpdateAPIKey)
+			teams.DELETE("/:id/api-keys/:keyId", h.Team.DeleteAPIKey)
+		}
+	}
+
 	tickets := authenticated.Group("/tickets")
 	{
 		tickets.GET("", h.Ticket.List)

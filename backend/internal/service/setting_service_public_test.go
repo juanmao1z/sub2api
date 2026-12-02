@@ -352,7 +352,7 @@ func TestSettingService_GetPublicSettings_V2419ThemeAndFailClosedFlags(t *testin
 	require.Equal(t, "system", settings.ThemeFont)
 	require.Equal(t, "light", settings.ThemeDefaultMode)
 	require.False(t, settings.CryptoEnabled)
-	require.False(t, settings.TeamsEnabled)
+	require.True(t, settings.TeamsEnabled)
 	require.False(t, settings.SubsiteSelfApplyEnabled)
 	require.False(t, settings.RegistrationEmailAliasBlockEnabled)
 	require.False(t, settings.ServiceQuotaEnabled)
@@ -368,8 +368,17 @@ func TestSettingService_GetPublicSettings_V2419ThemeAndFailClosedFlags(t *testin
 	require.Equal(t, "system", payload.ThemeFont)
 	require.Equal(t, "light", payload.ThemeDefaultMode)
 	require.False(t, payload.CryptoEnabled)
-	require.False(t, payload.TeamsEnabled)
+	require.True(t, payload.TeamsEnabled)
 	require.False(t, payload.SubsiteSelfApplyEnabled)
 	require.False(t, payload.RegistrationEmailAliasBlockEnabled)
 	require.False(t, payload.ServiceQuotaEnabled)
+
+	disabledRepo := &settingPublicRepoStub{
+		values: map[string]string{
+			SettingKeyTeamsEnabled: "false",
+		},
+	}
+	disabledSettings, err := NewSettingService(disabledRepo, &config.Config{}).GetPublicSettings(context.Background())
+	require.NoError(t, err)
+	require.False(t, disabledSettings.TeamsEnabled)
 }

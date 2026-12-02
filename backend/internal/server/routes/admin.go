@@ -41,6 +41,7 @@ func RegisterAdminRoutes(
 		// 部署与运营合规确认
 		registerAdminComplianceRoutes(admin, h)
 		registerTicketRoutes(admin, h)
+		registerAdminTeamRoutes(admin, h)
 
 		// 仪表盘
 		registerDashboardRoutes(admin, h)
@@ -175,6 +176,26 @@ func registerAdminComplianceRoutes(admin *gin.RouterGroup, h *handler.Handlers) 
 	{
 		compliance.GET("", h.Admin.Compliance.GetStatus)
 		compliance.POST("/accept", h.Admin.Compliance.Accept)
+	}
+}
+
+func registerAdminTeamRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	if h == nil || h.Admin == nil || h.Admin.Team == nil {
+		return
+	}
+	teams := admin.Group("/teams")
+	{
+		teams.GET("", h.Admin.Team.List)
+		teams.GET("/:id", h.Admin.Team.GetByID)
+		teams.PUT("/:id", h.Admin.Team.Update)
+		teams.POST("/:id/status", h.Admin.Team.SetStatus)
+		teams.POST("/:id/balance", h.Admin.Team.AdjustBalance)
+		teams.GET("/:id/members", h.Admin.Team.ListMembers)
+		teams.DELETE("/:id/members/:userId", h.Admin.Team.RemoveMember)
+		teams.GET("/:id/usage", h.Admin.Team.ListUsage)
+		teams.GET("/:id/usage/summary", h.Admin.Team.GetUsageSummary)
+		teams.GET("/:id/ledger", h.Admin.Team.ListLedger)
+		teams.DELETE("/:id", h.Admin.Team.Dissolve)
 	}
 }
 

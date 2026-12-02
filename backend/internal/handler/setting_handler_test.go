@@ -99,7 +99,7 @@ func TestSettingHandler_GetPublicSettings_IncludesV2419Fields(t *testing.T) {
 	require.Equal(t, "system", resp.Data.ThemeFont)
 	require.Equal(t, "light", resp.Data.ThemeDefaultMode)
 	require.False(t, resp.Data.CryptoEnabled)
-	require.False(t, resp.Data.TeamsEnabled)
+	require.True(t, resp.Data.TeamsEnabled)
 	require.False(t, resp.Data.SubsiteSelfApplyEnabled)
 	require.False(t, resp.Data.RegistrationEmailAliasBlockEnabled)
 	require.False(t, resp.Data.ServiceQuotaEnabled)

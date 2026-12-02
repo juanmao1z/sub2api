@@ -35,6 +35,12 @@ type UserHandler struct {
 	totpService           *service.TotpService                // 角色提升为管理员的 step-up 门控
 	userService           *service.UserService
 	settingService        *service.SettingService // step-up 功能开关
+	teamService           *service.TeamService
+}
+
+// SetTeamService sets the optional team service for user team memberships.
+func (h *UserHandler) SetTeamService(teamService *service.TeamService) {
+	h.teamService = teamService
 }
 
 // NewUserHandler creates a new admin user handler

@@ -3139,10 +3139,20 @@ func (h *UserHandler) GetUserLoad(c *gin.Context) {
 // ListUserTeams returns teams the user belongs to.
 // GET /api/v1/admin/users/:id/teams
 func (h *UserHandler) ListUserTeams(c *gin.Context) {
-	if _, ok := parsePositiveIDParam(c, "id"); !ok {
+	userID, ok := parsePositiveIDParam(c, "id")
+	if !ok {
 		return
 	}
-	response.Success(c, []any{})
+	if h == nil || h.teamService == nil {
+		response.Success(c, []any{})
+		return
+	}
+	items, err := h.teamService.AdminListUserTeams(c.Request.Context(), userID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
 }
 
 // ResetUser2FA disables TOTP 2FA for a user as an administrative recovery action.
