@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const state = JSON.parse(fs.readFileSync(process.env.MOCK_STATE));
 const save = () => fs.writeFileSync(process.env.MOCK_STATE, JSON.stringify(state));
 const remote = process.env.MOCK_REMOTE === '1';
-const archivePath = value => value.startsWith('/tmp/sub2api-') ? path.join(process.env.MOCK_ROOT, path.basename(value)) : value;
+const archivePath = value => value.startsWith('/tmp/sub2api-') && value.endsWith('.tar.gz') ? path.join(process.env.MOCK_ROOT, path.basename(value)) : value;
 fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify({tool, args, remote}) + '\\n');
 if (tool === 'sudo') {
   const child = cp.spawnSync(args[0] === '-n' ? args[1] : args[0], args.slice(args[0] === '-n' ? 2 : 1), {stdio:'inherit',env:process.env});
@@ -114,7 +114,7 @@ function fixture(t, overrides = {}) {
   const officialCommit = git('rev-parse', 'HEAD')
   writeFileSync(join(repo, 'backend/cmd/server/VERSION'), `${releaseVersion}\n`)
   git('add', '.')
-  git('commit', '-m', 'custom release version')
+  git('commit', '--allow-empty', '-m', 'custom release version')
   const revision = git('rev-parse', 'HEAD')
   git('remote', 'add', 'origin', workspace.projects[0].remote)
   git('remote', 'add', 'upstream', workspace.versionVerification.officialRemote)

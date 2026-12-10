@@ -16,7 +16,6 @@ export default defineConfig({
   envDir: false,
   define: {
     'import.meta.env.VITE_API_BASE_URL': JSON.stringify('/api/v1'),
-    __INTLIFY_JIT_COMPILATION__: false,
     __INTLIFY_DROP_MESSAGE_COMPILER__: true,
   },
   plugins: [

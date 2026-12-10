@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { transformWithEsbuild } from 'vite'
+import { normalizePath, transformWithEsbuild } from 'vite'
 import { baseCompile } from '@intlify/message-compiler'
 
 // Compile trusted repository locale modules during the build, never in the browser.
@@ -19,11 +19,12 @@ function compileMessages(value, filename) {
 }
 
 export function precompilePublicMessages(localeRoot) {
+  const normalizedRoot = normalizePath(localeRoot)
   return {
     name: 'precompile-public-messages',
     enforce: 'pre',
     async load(id) {
-      if (!id.startsWith(localeRoot) || !id.endsWith('.ts')) return null
+      if (!id.startsWith(normalizedRoot) || !id.endsWith('.ts')) return null
       const source = await fs.readFile(id, 'utf8')
       const { code } = await transformWithEsbuild(source, id, { loader: 'ts', format: 'esm' })
       const { default: messages } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
