@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { adaptAccounts } from './account-v029.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const frontendRoot = path.resolve(root, '..');
@@ -93,6 +94,7 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   copyTree(canvasDir, path.join(outputDir, 'canvas'), copied);
   fs.writeFileSync(path.join(outputDir, 'index.html'), fs.readFileSync(path.join(baseDir, 'index.html')));
 
+  adaptAccounts((...args) => patch(outputDir, changes, ...args));
   patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
     'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O||He(O)||$t(O)?"":/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0})?"/site-logo":"":kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0})}',
     'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O?"/logo.png?v=20260715":He(O)||$t(O)?"":(/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0}):kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0}))||"/logo.png?v=20260715"}',

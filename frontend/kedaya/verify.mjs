@@ -8,11 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { runtimeForPath } from './runtime/navigation.js';
 import os from 'node:os';
 import { assemble } from './assemble.mjs';
+import { customOpenAIEndpoint, resetError, writeResetWindow } from './account-v029.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const base = path.join(root, 'base');
 const sourceManifest = JSON.parse(fs.readFileSync(path.join(root, 'base-manifest.json'), 'utf8'));
-const output = path.resolve(root, '../../backend/internal/web/dist');
+const output = process.env.SUB2API_VERIFY_DIST || path.resolve(root, '../../backend/internal/web/dist');
 const manifestPath = path.join(output, 'integration/build-manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const review = manifest.entries.review;
@@ -143,6 +144,42 @@ test('production adaptations preserve real Sub2API contracts', () => {
     assert.ok(!home.includes('href:o(pe)'), `${homePath} must not bind GitHub URL`);
   }
 });
+test('v0.2.29 account controls preserve eligible API settings in the shipped console', () => {
+  const asset = name => fs.readFileSync(outputPath(`${manifest.releasePrefix}/assets/${name}`), 'utf8');
+  const edit = asset('EditAccountModal-UkMX8RL-.js');
+  const create = asset('CreateAccountModal-DaWogXSz.js');
+  const bulk = asset('BulkEditAccountModal-DyTd9cD_.js');
+  const tier = 'openai_ignore_default_service_tier_downgrade';
+  for (const [url, expected] of [
+    [null, false], ['', false], ['/relay', false], ['ftp://proxy.local', false],
+    ['https://API.OPENAI.COM.:443/v1', false], [' http://relay.local/v1 ', true],
+  ]) assert.equal(customOpenAIEndpoint(url), expected);
+  for (const form of [create, edit]) {
+    assert.ok(form.includes(customOpenAIEndpoint.toString()));
+    assert.ok(form.includes('()=>{tierOverride.value=false},{flush:"sync"}'));
+    assert.ok(form.includes('openai-ignore-default-service-tier-downgrade-toggle'));
+  }
+  assert.ok(edit.includes(`customEndpoint.value&&l.extra?.${tier}===true`));
+  assert.ok(edit.includes(`customEndpoint.value&&tierOverride.value?o.${tier}=true:delete o.${tier}`));
+  assert.ok(create.includes(`customEndpoint.value&&tierOverride.value?e.${tier}=true:delete e.${tier}`));
+  assert.ok(bulk.includes(`if(applyTier.value&&ce.value)I().${tier}=tierOverride.value`));
+  assert.ok(edit.includes('delete e.extra.codex_auto_reset_credit_state'));
+  assert.ok(edit.includes(resetError.toString()) && edit.includes(writeResetWindow.toString()));
+  assert.equal(resetError(true, [[false, 100], [false, 100]]), 'conditionRequired');
+  assert.equal(resetError(true, [[true, 100], [false, NaN]]), '');
+  assert.equal(resetError(true, [[true, 0], [true, 100]]), 'thresholdInvalid');
+  assert.equal(resetError(false, [[true, NaN], [false, NaN]]), '');
+  const extra = { unrelated: 17, auto_reset_credit_7d_threshold: 0.8 };
+  writeResetWindow(extra, '7d', false, NaN);
+  writeResetWindow(extra, '5h', true, 35);
+  assert.deepEqual(extra, { unrelated: 17, auto_reset_credit_7d_threshold: 0.8, auto_reset_credit_7d_disabled: true, auto_reset_credit_5h_threshold: 0.35, auto_reset_credit_5h_disabled: false });
+  const models = asset('ModelWhitelistSelector.vue_vue_type_script_setup_true_lang-CHKSL9mn.js');
+  assert.ok(models.includes('"gpt-6-astra","gpt-6.3-astra"'));
+  assert.ok(models.includes('from:"gpt-6.3-astra",to:"gpt-6.3-astra"'));
+  const useKey = asset('UseKeyModal.vue_vue_type_script_setup_true_lang-C-nxzmoV.js');
+  assert.match(useKey, /"gpt-6\.3-astra":\{name:"GPT-6\.3 Astra",limit:\{context:105e4,output:128e3\},options:\{store:!1\},variants:\{low:\{\},medium:\{\},high:\{\},xhigh:\{\},max:\{\}\}/);
+});
+
 
 test('channel status card uses selected-window aggregate metrics and health', () => {
   const temporaryOutput = fs.mkdtempSync(path.join(os.tmpdir(), 'sub2api-channel-status-'));
