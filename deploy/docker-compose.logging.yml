@@ -1,0 +1,16 @@
+# Bounded Docker logs for production services.
+x-logging: &bounded-json-logs
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  sub2api:
+    logging: *bounded-json-logs
+  postgres:
+    logging: *bounded-json-logs
+  redis:
+    logging: *bounded-json-logs
+  sub2api-leaderboard:
+    logging: *bounded-json-logs
