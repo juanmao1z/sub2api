@@ -71,6 +71,25 @@ test('production output unifies public and console pages on the v2.4.19 review e
   }
 });
 
+test('user dashboard and sidebar billing preserve navigation, privacy and motion states', () => {
+  const shell = fs.readFileSync(outputPath('assets/index-gnmxfJ34.js'), 'utf8');
+  assert.match(shell, /class: 'sidebar-billing-totals'/);
+  assert.match(shell, /\/dashboard\/stats/);
+  assert.match(shell, /\/purchase/);
+  assert.match(shell, /\/usage/);
+  const billing = shell.slice(shell.indexOf('const renderBilling='), shell.indexOf('function Ke(j)'));
+  assert.match(billing, /watch\(\(\) => enabled\(\) && auth\.user\?\.id/);
+  assert.doesNotMatch(billing, /watch\(\s*\[/);
+  const usage = fs.readFileSync(outputPath('assets/usage-D4z2IyXd.js'), 'utf8');
+  const dashboard = fs.readFileSync(outputPath('assets/DashboardView-UebZhrj8.js'), 'utf8');
+  const css = fs.readFileSync(outputPath(`${manifest.releasePrefix}/console.css`), 'utf8');
+  assert.match(usage, /sidebarSpend\.value=\{id,cost:t\.today_actual_cost\}/);
+  assert.match(dashboard, /usage-summary/);
+  assert.match(css, /@keyframes billing-sync/);
+  assert.match(css, /@keyframes billing-live/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
 test('generated shell is valid and has no review-only session bootstrap', () => {
   const html = fs.readFileSync(path.join(output, 'index.html'), 'utf8');
   assert.ok(html.includes(`${manifest.releasePrefix}/bootstrap.js`));

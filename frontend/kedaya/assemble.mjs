@@ -95,6 +95,94 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
   fs.writeFileSync(path.join(outputDir, 'index.html'), fs.readFileSync(path.join(baseDir, 'index.html')));
 
   adaptAccounts((...args) => patch(outputDir, changes, ...args));
+
+  // Use the existing dashboard request when it is mounted, including manual refreshes.
+  // The sidebar also mounts independently on other user pages.
+  function billingSummary({ watch, node, routerLink, icon, auth, route, payment, close, translate, locale, stats, sync, flashMs }) {
+    const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    const money = amount => Number.isFinite(amount) ? dollars.format(amount) : '—';
+    const enabled = () => auth.user && !auth.isAdminObserver && !auth.isSimpleMode && !route.path.startsWith('/admin');
+    watch(() => enabled() && auth.user?.id, (id, previous, cleanup) => {
+      if (!id || route.path === '/dashboard') return;
+      let current = true;
+      cleanup(() => { current = false; });
+      import('./usage-D4z2IyXd.js').then(({ u }) => {
+        if (current) return u.getDashboardStats();
+      }).catch(() => {});
+    }, { immediate: true });
+    return () => {
+      if (!enabled()) return null;
+      const zh = locale.value.startsWith('zh');
+      const spent = stats.value?.id === auth.user.id ? stats.value.cost : null;
+      const row = (label, amount) => node('div', null, [node('span', null, label), node('strong', null, money(amount))]);
+      const action = (to, name, label) => node(routerLink, { to, onClick: close }, {
+        default: () => [node(icon, { name, 'aria-hidden': 'true' }), label],
+      });
+      return node('section', { class: 'sidebar-billing', 'aria-label': translate('nav.sectionBilling') }, [
+        node('div', {
+          class: 'sidebar-billing-totals',
+          'data-sync': sync.value,
+          'aria-busy': sync.value === 'loading',
+          style: { '--billing-period': `${flashMs}ms` },
+        }, [
+          row(translate('dashboard.balance'), auth.user.balance),
+          row(zh ? '今日已用' : 'Spent today', spent),
+        ]),
+        node('div', { class: 'sidebar-billing-actions' }, [
+          payment() && action('/purchase', 'i-lucide-circle-plus', zh ? '充值' : 'Top up'),
+          action('/usage', 'i-lucide-chart-column', zh ? '用量' : 'Usage'),
+        ]),
+      ]);
+    };
+  }
+  const sidebarPatch = (before, after, reason) => patch(outputDir, changes, 'assets/index-gnmxfJ34.js', before, after, reason);
+  sidebarPatch('const XS={class:"sidebar-logo"}',
+    `const sidebarSpend=v(null);export{sidebarSpend};const XS={class:"sidebar-logo"}`,
+    'Expose the current user spend to the user sidebar.');
+  patch(outputDir, changes, 'assets/usage-D4z2IyXd.js',
+    'async function _(){const{data:t}=await n.get("/usage/dashboard/stats");return t}',
+    'import{sidebarSpend,c as getAuth}from"./index-gnmxfJ34.js";async function _(){const auth=getAuth(),id=auth.user?.id;try{const{data:t}=await n.get("/usage/dashboard/stats");if(id&&auth.user?.id===id)sidebarSpend.value={id,cost:t.today_actual_cost};return t}catch(error){if(sidebarSpend.value?.id===id)sidebarSpend.value=null;throw error}}',
+    'Share actual daily cost from the existing authenticated dashboard response.');
+  sidebarPatch('function qe(){a.setMobileOpen(!1)}function Ke(j)',
+    `function qe(){a.setMobileOpen(!1)}const renderBilling=(${billingSummary})({watch:Ae,node:D,routerLink:vr("router-link"),icon:We,auth:i,route:n,payment:M,close:qe,translate:t,locale:Me().locale,stats:sidebarSpend,sync:cE(()=>i.userSyncState),flashMs:Ha});function Ke(j)`,
+    'Bind the billing summary to the sidebar permissions and navigation.');
+  sidebarPatch('x("nav",{ref_key:"sidebarNavRef"', 'Ne?null:D(renderBilling),x("nav",{ref_key:"sidebarNavRef"',
+    'Place the balance and quick actions below search in the expanded sidebar.');
+
+  // Limit these changes to the user view. The admin dashboard shares the card components.
+  const dashboardFile = 'assets/DashboardView-UebZhrj8.js';
+  const dashboardPatch = (before, after, reason) => patch(outputDir, changes, dashboardFile, before, after, reason);
+  dashboardPatch('A(E,{key:0,class:L(a(Xt))}', 'A(E,{key:0,class:L(["usage-summary",a(Xt)])}',
+    'Give the user summary a dedicated responsive layout.');
+  dashboardPatch('mt(4,R=>t("div",{key:R,class:"h-28', 'mt(a(s).isSimpleMode?7:8,R=>t("div",{key:R,class:"h-28',
+    'Reserve the same number of slots while loading the summary.');
+  dashboardPatch('pa={class:"flex flex-wrap gap-x-3"}', 'pa={class:"usage-cost-breakdown"}',
+    'Align actual and standard costs with their labels.');
+  dashboardPatch('xa={class:"flex flex-wrap gap-x-3"}', 'xa={class:"usage-token-breakdown"}',
+    'Keep the daily and cumulative token breakdowns aligned.');
+  dashboardPatch('t("span",null,e(a(s)("dashboard.standard"))+" $"+e(Q(((b=l.stats)==null?void 0:b.total_cost)||0)),1)',
+    't("span",null,[T(e(a(s)("dashboard.standard"))+" ",1),t("span",ba,"$"+e(Q(((b=l.stats)==null?void 0:b.total_cost)||0)),1)])',
+    'Align standard cost with actual cost while keeping four decimal places.');
+  for (const [metric, longValue] of [
+    ['balance', 'at(l.balance).length>9'],
+    ['cost', 'Q(l.stats?.today_actual_cost||0).length>9'],
+    ['requests', 'l.stats?.today_requests>=1e9'],
+  ]) {
+    dashboardPatch(`u("${metric}")])`, `u("${metric}"),{"usage-long-value":${longValue}}])`,
+      `Scale long ${metric} figures only when needed.`);
+  }
+  const daily = [
+    ['input', '((o=l.stats)==null?void 0:o.today_input_tokens)||0'],
+    ['output', '((b=l.stats)==null?void 0:b.today_output_tokens)||0'],
+    ['cache', '(((y=l.stats)==null?void 0:y.today_cache_creation_tokens)||0)+(((P=l.stats)==null?void 0:P.today_cache_read_tokens)||0)'],
+  ];
+  for (const [label, value] of daily) {
+    const name = `e(a(s)("dashboard.${label}"))`;
+    const formatted = `e(M(${value}))`;
+    dashboardPatch(`t("span",null,${name}+" "+${formatted},1)`,
+      `t("span",null,[T(${name}+" ",1),t("span",ba,${formatted},1)])`,
+      `Keep today's ${label} token value legible on narrow cards.`);
+  }
   patch(outputDir, changes, 'assets/index-gnmxfJ34.js',
     'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O||He(O)||$t(O)?"":/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0})?"/site-logo":"":kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0})}',
     'function ue(I){const O=(I==null?void 0:I.trim())||"";return!O?"/logo.png?v=20260715":He(O)||$t(O)?"":(/^data:image\\//i.test(O)?kt(O,{allowDataUrl:!0,forbidSvg:!0}):kt(O,{allowRelative:!0,allowDataUrl:!1,forbidSvg:!0}))||"/logo.png?v=20260715"}',
