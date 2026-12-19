@@ -2,8 +2,38 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
+
+	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
+
+var ErrRegistrationEmailAlias = infraerrors.BadRequest("EMAIL_ALIAS_NOT_ALLOWED", "Email aliases are not allowed for registration. Use your primary email address.")
+
+// Only new registrations and their verification codes use this rule. Login and
+// inbox deduplication do not depend on this switch.
+func (s *AuthService) validateRegistrationEmailAlias(ctx context.Context, email string) error {
+	local, domain, ok := splitEmailForPolicy(email)
+	if !ok || s.settingService == nil {
+		return nil
+	}
+	alias := strings.HasSuffix(strings.TrimSpace(email), ".") || strings.IndexByte(local, '+') > 0 ||
+		(isGmailFamilyDomain(domain) && strings.Contains(local, "."))
+	if !alias {
+		return nil
+	}
+	value, err := s.settingService.settingRepo.GetValue(ctx, SettingKeyRegistrationEmailAliasBlockEnabled)
+	if errors.Is(err, ErrSettingNotFound) {
+		return nil
+	}
+	if err != nil {
+		return ErrServiceUnavailable
+	}
+	if value == "true" {
+		return ErrRegistrationEmailAlias
+	}
+	return nil
+}
 
 // Email alias normalization for registration dedup.
 //

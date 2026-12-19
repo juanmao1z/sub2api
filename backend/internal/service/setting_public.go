@@ -171,6 +171,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyForceEmailOnThirdPartySignup,
 		SettingKeyRegistrationEmailSuffixWhitelist,
 		SettingKeyRegistrationEmailDomainQuotaEnabled,
+		SettingKeyRegistrationEmailAliasBlockEnabled,
 		SettingKeyPromoCodeEnabled,
 		SettingKeyPasswordResetEnabled,
 		SettingKeyInvitationCodeEnabled,
@@ -410,7 +411,7 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		CryptoEnabled:                      false,
 		TeamsEnabled:                       !isFalseSettingValue(settings[SettingKeyTeamsEnabled]),
 		SubsiteSelfApplyEnabled:            false,
-		RegistrationEmailAliasBlockEnabled: false,
+		RegistrationEmailAliasBlockEnabled: settings[SettingKeyRegistrationEmailAliasBlockEnabled] == "true",
 		ServiceQuotaEnabled:                false,
 	}, nil
 }
