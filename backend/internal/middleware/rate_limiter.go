@@ -147,8 +147,57 @@ func (r *RateLimiter) Limit(key string, limit int, window time.Duration) gin.Han
 	return r.LimitWithOptions(key, limit, window, RateLimitOptions{})
 }
 
-// LimitWithOptions 返回速率限制中间件（带可选配置）
+// New account endpoints share one rolling budget per client. Keep the existing
+// per-minute request limits as a separate first line of protection.
+var reserveRegistration = redis.NewScript(`
+local ts = redis.call('TIME')
+local now = tonumber(ts[1])*1000 + math.floor(tonumber(ts[2])/1000)
+local hour, day = 3600000, 86400000
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now-day)
+local scores = redis.call('ZRANGE', KEYS[1], 0, -1, 'WITHSCORES')
+local wait = 0
+if #scores >= 6 then wait = tonumber(scores[2])+day-now end
+if #scores >= 4 then wait = math.max(wait,tonumber(scores[#scores-2])+hour-now) end
+if wait > 0 then return wait end
+redis.call('ZADD', KEYS[1], now, ARGV[1])
+redis.call('PEXPIRE', KEYS[1], day)
+return 0
+`)
+
+func (r *RateLimiter) registrationQuota(c *gin.Context) {
+	key := r.prefix + "signup:v1:" + clientIPForRateLimit(c)
+	// A unique reservation prevents concurrent requests from sharing a slot.
+	member := fmt.Sprintf("%d-%p", time.Now().UnixNano(), c)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+	defer cancel()
+	wait, err := reserveRegistration.Run(ctx, r.redis, []string{key}, member).Int64()
+	if err != nil {
+		abortRateLimit(c, time.Minute)
+		return
+	}
+	if wait > 0 {
+		abortRateLimit(c, time.Duration(wait)*time.Millisecond)
+		return
+	}
+	c.Next()
+	// Failed validation (including incorrect verification codes) is not a signup.
+	// Keep ambiguous 5xx outcomes reserved in case creation already committed.
+	if status := c.Writer.Status(); status >= 400 && status < 500 {
+		cleanup, done := context.WithTimeout(context.Background(), 2*time.Second)
+		defer done()
+		if err := r.redis.ZRem(cleanup, key, member).Err(); err != nil {
+			log.Printf("[RateLimit] failed to release registration reservation: %v", err)
+		}
+	}
+}
+
+// LimitWithOptions 返回速率限制中间件（带可选配置）。
 func (r *RateLimiter) LimitWithOptions(key string, limit int, window time.Duration, opts RateLimitOptions) gin.HandlerFunc {
+	registration := false
+	switch key {
+	case "auth-register", "oauth-pending-create-account", "oauth-linuxdo-create-account", "oauth-wechat-create-account", "oauth-oidc-create-account", "oauth-dingtalk-create-account":
+		registration = true
+	}
 	failureMode := opts.FailureMode
 	if failureMode != RateLimitFailClose {
 		failureMode = RateLimitFailOpen
@@ -173,6 +222,10 @@ func (r *RateLimiter) LimitWithOptions(key string, limit int, window time.Durati
 			return
 		}
 
+		if registration {
+			r.registrationQuota(c)
+			return
+		}
 		c.Next()
 	}
 }
