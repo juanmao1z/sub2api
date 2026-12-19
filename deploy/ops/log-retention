@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /opt/sub2api-ops
+exec 8>/run/lock/sub2api-log-retention.lock
+flock -n 8 || exit 0
+[[ $(df --output=avail /opt | tail -1) -gt 12582912 ]]
+[[ $(docker inspect -f '{{.State.Health.Status}}' sub2api) == healthy ]]
+[[ $(jq -r '.status' r2-verified.json) == passed ]]
+[[ $(( $(date +%s) - $(date -d "$(jq -r .verified r2-verified.json)" +%s) )) -lt 777600 ]]
+pg(){ docker exec -i sub2api-postgres psql -XqAt -v ON_ERROR_STOP=1 -U sub2api -d sub2api; }
+ready=$(pg <<'SQL'
+SELECT EXISTS (SELECT FROM settings, LATERAL jsonb_array_elements(value::jsonb) r WHERE key='backup_records' AND r->>'status'='completed' AND r->>'triggered_by'='scheduled' AND (r->>'finished_at')::timestamptz>now()-interval '30 hours') AND (SELECT (value::jsonb#>>'{data_retention,cleanup_enabled}')::boolean=false AND (value::jsonb#>>'{data_retention,error_log_retention_days}')::int=30 FROM settings WHERE key='ops_advanced_settings') AND (SELECT (value::jsonb->>'retention_days')::int=30 FROM settings WHERE key='ops_runtime_log_config');
+SQL
+)
+[[ $ready = t ]] || { echo 'skip: backup stale or UI policy changed'; exit 1; }
+# Two operational tables only. Bounded independent commits; no full vacuum.
+rounds=40
+if [[ ${1:-} == --smoke ]]; then rounds=1; fi
+for table in ops_system_logs ops_error_logs; do
+ total=0
+ for ((i=0;i<rounds;i++)); do
+  n=$(pg <<SQL
+BEGIN;
+SET LOCAL lock_timeout='200ms';
+SET LOCAL statement_timeout='1500ms';
+WITH batch AS (SELECT id FROM $table WHERE created_at < now() - interval '30 days' ORDER BY created_at LIMIT 500 FOR UPDATE SKIP LOCKED), removed AS (DELETE FROM $table t USING batch b WHERE t.id=b.id AND t.created_at<now()-interval '30 days' RETURNING 1) SELECT count(*) FROM removed;
+COMMIT;
+SQL
+)
+  total=$((total+n))
+  if ((n<500)); then break; fi
+  curl -fsS --max-time 2 http://127.0.0.1:8080/health >/dev/null
+  sleep 0.35
+ done
+ echo "$table retired=$total"
+done

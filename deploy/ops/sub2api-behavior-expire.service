@@ -1,0 +1,5 @@
+[Unit]
+Description=Release stale Sub2API anomaly holds even when the monitor fails
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/find /run/sub2api-behavior -maxdepth 1 -type f -mmin +15 -delete

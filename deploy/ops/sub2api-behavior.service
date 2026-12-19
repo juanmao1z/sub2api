@@ -1,0 +1,9 @@
+[Unit]
+Description=Sub2API post-registration anomaly detection
+After=docker.service
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+ExecStart=/usr/bin/python3 /opt/sub2api-ops/watch.py
+TimeoutStartSec=25

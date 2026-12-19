@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+base=/opt/sub2api-ops
+exec 9>/run/lock/sub2api-r2-verify.lock
+flock -n 9 || exit 1
+[[ $(docker inspect -f '{{.State.Health.Status}}' sub2api) = healthy ]]
+[[ $(df --output=avail /opt | tail -1) -gt 12582912 ]]
+[[ $(awk '/MemAvailable/{print $2}' /proc/meminfo) -gt 2400000 ]]
+work=$(mktemp -d "$base/drill.XXXXXXXX")
+app=$(docker inspect -f '{{.Id}}' sub2api)
+pgimg=$(docker inspect -f '{{.Image}}' sub2api-postgres)
+helper=/tmp/r2check-$$
+cid=''
+archive=''
+finish(){
+ if [[ -n $cid ]]; then docker rm -fv "$cid" >/dev/null 2>&1 || true; fi
+ docker exec "$app" rm -f "$helper" >/dev/null 2>&1 || true
+ if [[ $archive =~ ^/tmp/verified-r2-[0-9]+\.gz$ ]]; then docker exec "$app" rm -f "$archive" >/dev/null 2>&1 || true; fi
+ rm -rf -- "$work"
+}
+trap finish EXIT
+install -m755 "$base/r2check" "$work/check"
+docker cp "$work/check" "$app:$helper"
+if ! docker exec -u sub2api -e GOMAXPROCS=1 -e GOMEMLIMIT=100MiB "$app" "$helper" > "$work/out" 2>&1; then grep '^check:' "$work/out" | head -1 || true; exit 1; fi
+read -r marker archive bytes started < <(grep '^R2_VERIFIED ' "$work/out")
+[[ $archive =~ ^/tmp/verified-r2-[0-9]+\.gz$ ]]
+docker cp "$app:$archive" "$work/db.gz"
+[[ $(stat -c%s "$work/db.gz") == "$bytes" ]]
+docker exec "$app" rm -f "$archive"
+sha=$(sha256sum "$work/db.gz" | cut -d' ' -f1)
+echo "download OK bytes=$bytes snapshot=$started"
+cid=$(docker run --pull never --network none --cpus=.55 --memory=950m --pids-limit=96 --log-driver=none -d -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=sub2api -e POSTGRES_DB=sub2api "$pgimg" -c listen_addresses='' -c shared_buffers=64MB -c max_parallel_maintenance_workers=0 -c maintenance_work_mem=48MB -c fsync=off -c synchronous_commit=off -c full_page_writes=off)
+for i in {1..65}; do if docker exec "$cid" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -U sub2api -d sub2api'; then break; fi; sleep 1; done
+[[ $(docker inspect -f '{{.HostConfig.NetworkMode}}' "$cid") == none ]]
+if ! nice -n 15 gzip -dc "$work/db.gz" | docker exec -i "$cid" psql -Xq -U sub2api -d sub2api -v ON_ERROR_STOP=1 > "$work/restore" 2>&1; then echo 'SQL restore failed'; grep -oE 'ERROR:  [a-zA-Z ]{1,55}' "$work/restore" | head -2 || true; exit 1; fi
+summary=$(docker exec "$cid" psql -XAt -v ON_ERROR_STOP=1 -U sub2api -d sub2api -c "select (select count(*) from schema_migrations),(select count(*) from users),(select count(*) from usage_logs),(select count(*) from settings),(select count(*) from api_keys),(select count(*) from pg_index where not indisvalid)")
+IFS='|' read -r mig users usage settings keys invalid <<< "$summary"
+[[ $mig -gt 0 && $users -gt 0 && $usage -gt 0 && $settings -gt 0 && $keys -gt 0 && $invalid == 0 ]]
+curl -fsS --max-time 6 http://127.0.0.1:8080/health >/dev/null
+jq -n --arg at "$(date -u +%FT%TZ)" --arg snapshot "$started" --arg sha "$sha" --arg counts "$summary" --argjson size "$bytes" '{verified:$at,snapshot:$snapshot,sha256:$sha,bytes:$size,counts:$counts,status:"passed"}' > "$work/result"
+mv "$work/result" "$base/r2-verified.json"
+echo "R2 isolated restore passed: $summary"

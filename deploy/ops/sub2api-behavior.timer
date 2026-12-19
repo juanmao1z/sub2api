@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for coordinated new-account API traffic
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

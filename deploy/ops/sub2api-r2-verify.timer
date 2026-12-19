@@ -1,0 +1,7 @@
+[Unit]
+Description=Sub2API r2-verify schedule
+[Timer]
+OnCalendar=Sun *-*-* 03:30:00 Asia/Shanghai
+Persistent=false
+[Install]
+WantedBy=timers.target
