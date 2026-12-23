@@ -96,6 +96,24 @@ export function assemble({ outputDir = path.resolve(root, '../../backend/interna
 
   adaptAccounts((...args) => patch(outputDir, changes, ...args));
 
+  // The pinned console predates the optional 8K tier. Reuse its price converters,
+  // but never inherit the 4K default or share a cached Vue input handler.
+  const groups = 'assets/GroupsView-DXssHy-n.js';
+  const groupPatch = (before, after) => patch(outputDir, changes, groups, before, after, 'Optional 8K group pricing');
+  replaceAll(outputDir, changes, groups, 'image_price_4k:null,video_rate_independent', 'image_price_4k:null,image_price_8k:null,video_rate_independent', 'Initialize optional 8K price');
+  for (const binding of ['r.image_price_4k=null', 'm.image_price_4k=x(m.image_price_4k)', 'i.image_price_4k=o.image_price_4k', 'l.image_price_4k=m(l.image_price_4k)']) {
+    groupPatch(binding, `${binding},${binding.replaceAll('_4k', '_8k')}`);
+  }
+  groupPatch('gt=(_,g)=>(Jo[_]??Jo.default)[g]', 'gt=(_,g)=>g==="image_price_8k"?"":(Jo[_]??Jo.default)[g]');
+  groupPatch('{key:"image_price_4k",label:"4K"}', '{key:"image_price_4k",label:"4K"},{key:"image_price_8k",label:"8K",optional:!0}');
+  groupPatch('$i.map(m=>{const x=ea(o[m.key])', '$i.filter(m=>!m.optional||ea(o[m.key])!==null).map(m=>{const x=ea(o[m.key])');
+  for (const [form, slot] of [['r', 43], ['i', 126]]) {
+    const handler = `l[${slot}]||(l[${slot}]=a=>${form}.image_price_4k=a)`;
+    const field = `s(v,{label:"4K ($)"},{default:u(()=>[s(m,{modelValue:${form}.image_price_4k,"onUpdate:modelValue":${handler},modelModifiers:{number:!0},type:"number",step:"0.001",min:"0",placeholder:t(gt)(${form}.platform,"image_price_4k"),class:"w-full"},null,8,["modelValue","placeholder"])]),_:1})`;
+    const optional = field.replace(handler, `a=>${form}.image_price_8k=a`).replaceAll('_4k', '_8k').replace('4K', '8K');
+    groupPatch(field, `${field},${optional}`);
+  }
+
   // Use the existing dashboard request when it is mounted, including manual refreshes.
   // The sidebar also mounts independently on other user pages.
   function billingSummary({ watch, node, routerLink, icon, auth, route, payment, close, translate, locale, stats, sync, flashMs }) {

@@ -16,6 +16,16 @@ const (
 	canvasCDNCacheControl    = "no-store"
 )
 
+// missingAssetCacheControl prevents browsers and CDNs from caching a 404 for a
+// missing file under assets/ during a blue-green or process-level version switch.
+const missingAssetCacheControl = "no-store"
+
+// isEmbeddedAssetPath covers both standard bundles and versioned console assets.
+func isEmbeddedAssetPath(cleanPath string) bool {
+	cleanPath = strings.TrimPrefix(cleanPath, "/")
+	return strings.HasPrefix(cleanPath, "assets/") || strings.HasPrefix(cleanPath, "integration/")
+}
+
 // isFingerprintedEmbeddedAssetPath reports whether a cleaned URL path refers to
 // a Vite asset whose filename contains the default eight-character build hash.
 func isFingerprintedEmbeddedAssetPath(cleanPath string) bool {

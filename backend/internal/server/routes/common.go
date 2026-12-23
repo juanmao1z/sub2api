@@ -6,6 +6,8 @@ import (
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
+	"github.com/Wei-Shaw/sub2api/internal/server/drain"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
@@ -16,11 +18,22 @@ type publicStatusProvider interface {
 }
 
 // RegisterCommonRoutes 注册通用路由（健康检查、状态等）
-func RegisterCommonRoutes(r *gin.Engine, statusProvider publicStatusProvider) {
-	// 健康检查
-	r.GET("/health", func(c *gin.Context) {
+func RegisterCommonRoutes(r *gin.Engine, providers ...publicStatusProvider) {
+	var statusProvider publicStatusProvider
+	if len(providers) > 0 {
+		statusProvider = providers[0]
+	}
+	// 健康检查（同时支持 GET 与 HEAD，兼容负载均衡器与 curl -I 探针）
+	healthHandler := func(c *gin.Context) {
+		c.Header(sysutil.BootIDHeader, sysutil.BootID())
+		if drain.Draining() {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "draining"})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
+	}
+	r.GET("/health", healthHandler)
+	r.HEAD("/health", healthHandler)
 
 	r.GET("/api/v1/status/concurrency", func(c *gin.Context) {
 		if statusProvider == nil {

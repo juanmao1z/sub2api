@@ -24,7 +24,10 @@ func TestExpiredSettingsFallbackUsesCurrentCSPNonce(t *testing.T) {
 	c1.Set(middleware.CSPNonceKey, "first-nonce")
 	server.serveIndexHTML(c1)
 	require.Equal(t, http.StatusOK, first.Code)
-	server.cacheTTL = time.Nanosecond
+	// Force expiry even when both requests fall within one clock tick.
+	server.cache.mu.Lock()
+	server.cache.cachedAt = time.Now().Add(-server.cacheTTL - time.Second)
+	server.cache.mu.Unlock()
 	provider.err = context.DeadlineExceeded
 	second := httptest.NewRecorder()
 	c2, _ := gin.CreateTestContext(second)
