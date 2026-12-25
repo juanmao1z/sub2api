@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ClientBrandIcon from '@/components/common/ClientBrandIcon.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useClipboard } from '@/composables/useClipboard'
 import { useAppStore } from '@/stores/app'
@@ -31,7 +32,10 @@ const ccLink = computed(() => canImport.value ? ccSwitchLink(props.origin, props
   <div class="imports">
     <div v-if="agent" class="methods" role="group" :aria-label="t('docsAgent.mode')">
       <button v-for="item in modes" :key="item.id" type="button" :data-testid="`setup-mode-${item.id}`" :aria-pressed="mode === item.id" @click="mode = item.id">
-        <Icon :name="item.id === 'manual' ? 'terminal' : 'bolt'" size="sm" />{{ item.name }}
+        <ClientBrandIcon v-if="item.id === 'ccswitch'" client="cc-switch" size="sm" />
+        <ClientBrandIcon v-else-if="item.id === 'magpie'" client="magpie" size="sm" />
+        <Icon v-else name="terminal" size="sm" />
+        {{ item.name }}
       </button>
     </div>
     <div v-if="agent && mode === 'manual'" class="import-box" data-testid="agent-manual-panel">

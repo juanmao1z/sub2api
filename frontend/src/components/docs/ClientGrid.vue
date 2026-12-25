@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import PlatformIcon from '@/components/common/PlatformIcon.vue'
+import ClientBrandIcon from '@/components/common/ClientBrandIcon.vue'
 import { agentFilters, agentsFor, guideLink, mobileApps, type AgentFilter } from '@/features/docs/agents'
 
 const props = defineProps<{ mobile: boolean; current?: string }>()
@@ -29,7 +29,7 @@ const cards = computed(() => {
         class="agent-card-interactive signal-tactile"
       >
         <div class="card-heading">
-          <span class="mark"><PlatformIcon v-if="'ccs' in item && item.ccs" :platform="item.ccs.platform" size="lg" /><template v-else>{{ item.name[0] }}</template></span>
+          <span class="mark"><ClientBrandIcon :client="item.id" size="lg" /></span>
           <div><h3>{{ item.name }}</h3><small>{{ 'os' in item ? item.os : item.vendor }}</small></div>
           <span v-if="item.id === 'chatbox' || item.id === 'claude-code'" class="recommend">{{ t('docsAgent.recommended') }}</span>
         </div>
