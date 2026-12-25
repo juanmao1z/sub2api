@@ -364,6 +364,9 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		if responsesReq != nil && responsesReq.Reasoning != nil {
 			responsesReq.Reasoning.Effort = gjson.GetBytes(responsesBody, "reasoning.effort").String()
 		}
+		if c != nil && c.Request != nil && RequestedReasoningEffortFromContext(c.Request.Context()) == nil {
+			c.Request = c.Request.WithContext(WithRequestedReasoningEffort(c.Request.Context(), ReasoningEffortPersistent))
+		}
 	}
 	responsesBody, _, err = normalizeGPT6ResponsesSampling(responsesBody, upstreamModel)
 	if err != nil {

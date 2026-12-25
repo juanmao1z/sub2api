@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,9 @@ const (
 	maxReasoningEffortMappings = 64
 	maxReasoningEffortValueLen = 64
 	maxReasoningEffortModelLen = 200
+
+	// ReasoningEffortPersistent records GPT-6.3 persistent reasoning mode.
+	ReasoningEffortPersistent = "persistent"
 
 	// ReasoningEffortOverLimitDowngrade rewrites values above the ceiling.
 	ReasoningEffortOverLimitDowngrade = "downgrade"
@@ -114,6 +118,65 @@ func IsReasoningEffortPolicyDenied(err error) bool {
 }
 
 var reasoningEffortSeparatorRemover = strings.NewReplacer("-", "", "_", "", " ", "")
+
+func CanonicalRecordedReasoningEffortEqual(left, right string) bool {
+	normalize := func(value string) string {
+		value = strings.ToLower(strings.TrimSpace(value))
+		value = reasoningEffortSeparatorRemover.Replace(value)
+		if value == "extrahigh" {
+			return "xhigh"
+		}
+		return value
+	}
+	return normalize(left) == normalize(right)
+}
+
+func hasGPT63ModelCandidate(candidates ...string) bool {
+	for _, candidate := range candidates {
+		if openai.GPT63ModelID(candidate) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func isGPT63PersistentEffortForCandidates(effort string, candidates ...string) bool {
+	return strings.EqualFold(strings.TrimSpace(effort), "disabled") && hasGPT63ModelCandidate(candidates...)
+}
+
+func hasPublicPersistentObject(body []byte) bool {
+	return (bytes.Contains(body, []byte("persistent")) || JSONMayEscapePlainASCII(body)) &&
+		gjson.GetBytes(body, "reasoning.experimental.persistent").IsObject()
+}
+
+func hasPublicPersistentObjectInMap(reqBody map[string]any) bool {
+	if reqBody == nil {
+		return false
+	}
+	reasoning, ok := reqBody["reasoning"].(map[string]any)
+	if !ok {
+		return false
+	}
+	experimental, ok := reasoning["experimental"].(map[string]any)
+	if !ok {
+		return false
+	}
+	_, ok = experimental["persistent"].(map[string]any)
+	return ok
+}
+
+func isGPT63PublicPersistentBody(body []byte, candidates ...string) bool {
+	return hasPublicPersistentObject(body) &&
+		(hasGPT63ModelCandidate(candidates...) || openai.GPT63ModelID(strings.TrimSpace(gjson.GetBytes(body, "model").String())) != "")
+}
+
+func isGPT63PublicPersistentMap(reqBody map[string]any, candidates ...string) bool {
+	if !hasPublicPersistentObjectInMap(reqBody) {
+		return false
+	}
+	modelStr, _ := reqBody["model"].(string)
+	return hasGPT63ModelCandidate(candidates...) || openai.GPT63ModelID(strings.TrimSpace(modelStr)) != ""
+}
 
 // NormalizeMaxReasoningEffort validates and canonicalizes a group policy value.
 // Empty means that the group does not impose a ceiling.

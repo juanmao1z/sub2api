@@ -17,6 +17,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type userUsageRangeMode uint8
+
+const (
+	usageListRange     userUsageRangeMode = iota // Unbounded by default; accepts window.
+	usageSnapshotRange                           // Defaults to a date range; accepts window.
+	usageStatsRange                              // Legacy date/period filters only.
+)
+
 type userUsageFilters struct {
 	Filters   usagestats.UsageLogFilters
 	StartTime time.Time
@@ -104,7 +112,7 @@ func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog)
 	return out
 }
 
-func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) (*userUsageFilters, bool) {
+func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, mode userUsageRangeMode) (*userUsageFilters, bool) {
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
@@ -194,8 +202,24 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 	now := timezone.NowInUserLocation(userTZ)
 	var startTime, endTime time.Time
 	var startPtr, endPtr *time.Time
-	startDateStr := strings.TrimSpace(c.Query("start_date"))
-	endDateStr := strings.TrimSpace(c.Query("end_date"))
+	startDateStr, hasStart := c.GetQuery("start_date")
+	endDateStr, hasEnd := c.GetQuery("end_date")
+	startDateStr = strings.TrimSpace(startDateStr)
+	endDateStr = strings.TrimSpace(endDateStr)
+
+	if windows, ok := c.GetQueryArray("window"); ok && mode != usageStatsRange {
+		if len(windows) != 1 || strings.TrimSpace(windows[0]) != "24h" {
+			response.BadRequest(c, "Invalid window, use 24h")
+			return nil, false
+		}
+		if hasStart || hasEnd {
+			response.BadRequest(c, "window cannot be combined with start_date or end_date")
+			return nil, false
+		}
+		startTime, endTime = now.Add(-24*time.Hour), now
+		startPtr, endPtr = &startTime, &endTime
+		c.Header("Cache-Control", "private, no-store")
+	}
 
 	if startDateStr != "" {
 		t, err := timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
@@ -216,7 +240,7 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 		endPtr = &endTime
 	}
 
-	if requireRange {
+	if mode != usageListRange {
 		if startPtr == nil {
 			switch c.DefaultQuery("period", "") {
 			case "today":
@@ -271,7 +295,7 @@ func derefTime(value *time.Time) time.Time {
 // GET /api/v1/usage
 func (h *UsageHandler) List(c *gin.Context) {
 	page, pageSize := response.ParsePagination(c)
-	parsed, ok := h.parseUserUsageFilters(c, false)
+	parsed, ok := h.parseUserUsageFilters(c, usageListRange)
 	if !ok {
 		return
 	}
@@ -439,7 +463,7 @@ func (h *UsageHandler) GetByID(c *gin.Context) {
 // Stats handles getting usage statistics
 // GET /api/v1/usage/stats
 func (h *UsageHandler) Stats(c *gin.Context) {
-	parsed, ok := h.parseUserUsageFilters(c, true)
+	parsed, ok := h.parseUserUsageFilters(c, usageStatsRange)
 	if !ok {
 		return
 	}
@@ -503,7 +527,7 @@ func (h *UsageHandler) DashboardStats(c *gin.Context) {
 // DashboardTrend handles getting user usage trend data
 // GET /api/v1/usage/dashboard/trend
 func (h *UsageHandler) DashboardTrend(c *gin.Context) {
-	parsed, ok := h.parseUserUsageFilters(c, true)
+	parsed, ok := h.parseUserUsageFilters(c, usageStatsRange)
 	if !ok {
 		return
 	}
@@ -526,7 +550,7 @@ func (h *UsageHandler) DashboardTrend(c *gin.Context) {
 // DashboardModels handles getting user model usage statistics
 // GET /api/v1/usage/dashboard/models
 func (h *UsageHandler) DashboardModels(c *gin.Context) {
-	parsed, ok := h.parseUserUsageFilters(c, true)
+	parsed, ok := h.parseUserUsageFilters(c, usageStatsRange)
 	if !ok {
 		return
 	}
@@ -553,7 +577,7 @@ func (h *UsageHandler) DashboardModels(c *gin.Context) {
 // DashboardSnapshotV2 returns usage-page chart data scoped to the current user.
 // GET /api/v1/usage/dashboard/snapshot-v2
 func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
-	parsed, ok := h.parseUserUsageFilters(c, true)
+	parsed, ok := h.parseUserUsageFilters(c, usageSnapshotRange)
 	if !ok {
 		return
 	}
@@ -575,10 +599,11 @@ func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
 		return
 	}
 
+	// EndTime is exclusive: report the last local date covered, even for partial days.
 	resp := gin.H{
 		"generated_at": time.Now().UTC().Format(time.RFC3339),
 		"start_date":   parsed.StartTime.Format("2006-01-02"),
-		"end_date":     parsed.EndTime.Add(-24 * time.Hour).Format("2006-01-02"),
+		"end_date":     parsed.EndTime.Add(-time.Nanosecond).Format("2006-01-02"),
 		"granularity":  granularity,
 	}
 

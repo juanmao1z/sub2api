@@ -14,7 +14,8 @@ vi.mock('@/components/layout/AppLayout.vue', () => ({
 vi.mock('@/stores/payment', () => ({
   usePaymentStore: () => ({ pollOrderStatus: vi.fn().mockResolvedValue(null) }),
 }))
-vi.mock('@/stores', () => ({ useAppStore: () => ({ showError: vi.fn() }) }))
+const app = vi.hoisted(() => ({ showError: vi.fn(), publicSettingsLoaded: true, cachedPublicSettings: { payment_enabled: true } }))
+vi.mock('@/stores', () => ({ useAppStore: () => app }))
 vi.mock('@/api/payment', () => ({ paymentAPI: {} }))
 vi.mock('qrcode', () => ({ default: { toCanvas: vi.fn() } }))
 vi.mock('vue-router', () => ({
@@ -65,4 +66,15 @@ describe.each(['dialog', 'panel', 'page'] as const)('payment countdown: %s', (ki
     await vi.advanceTimersByTimeAsync(1000)
     expect(wrapper.text()).toContain('01:59')
   })
+})
+
+it('does not start the QR countdown or poll before payment opt-in is known', async () => {
+  app.publicSettingsLoaded = false
+  try {
+    const wrapper = await open('page')
+    expect(wrapper.text()).toContain('payment.billingUnavailable')
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    app.publicSettingsLoaded = true
+  }
 })

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/logo.png?v=20260715" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>zhouz.online - AI API Gateway</title>
+    <script nonce="__CSP_NONCE_VALUE__">
+      (() => {
+        let theme = 'light'
+        try { theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light' } catch {}
+        document.documentElement.classList.toggle('dark', theme === 'dark')
+        document.documentElement.dataset.theme = theme
+        document.documentElement.style.colorScheme = theme
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script nonce="__CSP_NONCE_VALUE__" type="module" src="/src/main.ts"></script>
+  </body>
+</html>

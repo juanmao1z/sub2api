@@ -255,6 +255,32 @@ func TestUsageLogFromService_OmitsUpstreamReasoningEffortWhenUnmapped(t *testing
 	require.NotContains(t, string(adminJSON), "upstream_reasoning_effort")
 }
 
+func TestUsageLogFromService_PersistentReasoningEffortMapping(t *testing.T) {
+	t.Parallel()
+	requested := "persistent"
+	forwarded := "persistent"
+	log := &service.UsageLog{RequestID: "req_persistent_same", Model: "gpt-6.3-astra", ReasoningEffort: &forwarded, RequestedReasoningEffort: &requested}
+	userDTO := UsageLogFromService(log)
+	adminDTO := UsageLogFromServiceAdmin(log)
+	require.Equal(t, "persistent", *userDTO.ReasoningEffort)
+	require.Equal(t, "persistent", *adminDTO.ReasoningEffort)
+	require.Nil(t, adminDTO.UpstreamReasoningEffort)
+
+	forwarded = "high"
+	log.ReasoningEffort = &forwarded
+	userDTO = UsageLogFromService(log)
+	adminDTO = UsageLogFromServiceAdmin(log)
+	require.Equal(t, "persistent", *userDTO.ReasoningEffort)
+	require.Equal(t, "persistent", *adminDTO.ReasoningEffort)
+	require.Equal(t, "high", *adminDTO.UpstreamReasoningEffort)
+
+	forwarded = "none"
+	log.ReasoningEffort = &forwarded
+	adminDTO = UsageLogFromServiceAdmin(log)
+	require.Equal(t, "persistent", *adminDTO.ReasoningEffort)
+	require.Equal(t, "none", *adminDTO.UpstreamReasoningEffort)
+}
+
 func TestUsageLogFromService_FallsBackToLegacyModelWhenRequestedModelMissing(t *testing.T) {
 	t.Parallel()
 

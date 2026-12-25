@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 )
@@ -88,7 +89,7 @@ func TestForwardedReasoningEffortFromConfigurationUpdates(t *testing.T) {
 		{"latest known effort", astra, `[{"type":"configuration_update","reasoning":{"effort":"high"}},{"type":"configuration_update","reasoning":{"effort":"max"}},{"type":"configuration_update","reasoning":{"effort":"unknown"}}]`, "max"},
 		{"back to xhigh", astra, `[{"type":"configuration_update","reasoning":{"effort":"max"}},{"type":"configuration\u005fupdate","reasoning":{"effort":"xhigh"}},{"type":"configuration_update","text":{"verbosity":"low"}}]`, "xhigh"},
 		{"legacy max", "gpt-5.5", `[{"type":"configuration_update","reasoning":{"effort":"max"}}]`, "xhigh"},
-		{"persistent has no fixed effort", astra, `[{"type":"configuration_update","reasoning":{"effort":"disabled"}}]`, ""},
+		{"persistent records disabled", astra, `[{"type":"configuration_update","reasoning":{"effort":"disabled"}}]`, "persistent"},
 		{"ignore nested update", astra, `[{"role":"user","content":[{"type":"configuration_update","reasoning":{"effort":"max"}}]}]`, "low"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -109,6 +110,63 @@ func TestForwardedReasoningEffortFromConfigurationUpdates(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGPT63PersistentReasoningEffortRecording(t *testing.T) {
+	const model = "gpt-6.3-astra"
+	for _, tc := range []struct{ name, body string }{
+		{"top-level disabled", `{"model":"gpt-6.3-astra","reasoning":{"effort":"disabled"}}`},
+		{"public object", `{"model":"gpt-6.3-astra","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(tc.body)
+			var parsed map[string]any
+			require.NoError(t, json.Unmarshal(body, &parsed))
+			got := []*string{
+				extractOpenAIReasoningEffortFromView(newOpenAIRequestView(body)),
+				extractOpenAIReasoningEffortFromBody(body),
+				extractOpenAIReasoningEffort(parsed),
+				CanonicalRequestedReasoningEffort(body),
+				CanonicalRequestedReasoningEffortFromReqBody(parsed),
+				CanonicalRequestedReasoningEffortWithFields(body, "disabled", "", ""),
+			}
+			for _, value := range got {
+				require.NotNil(t, value)
+				require.Equal(t, ReasoningEffortPersistent, *value)
+			}
+		})
+	}
+
+	historical := []byte(`{"model":"gpt-6.3-astra","input":[{"type":"configuration_update","reasoning":{"effort":"disabled"}},{"type":"configuration_update","reasoning":{"effort":"low"}}]}`)
+	require.Equal(t, "low", *extractOpenAIReasoningEffortFromBody(historical))
+	var historicalMap map[string]any
+	require.NoError(t, json.Unmarshal(historical, &historicalMap))
+	require.Equal(t, "low", *extractOpenAIReasoningEffort(historicalMap))
+
+	for _, body := range [][]byte{
+		[]byte(`{"model":"gpt-6.2-astra","reasoning":{"effort":"disabled"}}`),
+		[]byte(`{"model":"gpt-6.2-astra","reasoning":{"experimental":{"persistent":{"deadline":"24h"}}}}`),
+	} {
+		var parsed map[string]any
+		require.NoError(t, json.Unmarshal(body, &parsed))
+		for _, value := range []*string{
+			extractOpenAIReasoningEffortFromView(newOpenAIRequestView(body)),
+			extractOpenAIReasoningEffortFromBody(body),
+			extractOpenAIReasoningEffort(parsed),
+			CanonicalRequestedReasoningEffort(body),
+			CanonicalRequestedReasoningEffortFromReqBody(parsed),
+		} {
+			require.Nil(t, value)
+		}
+	}
+	require.Empty(t, normalizeOpenAIReasoningEffortForModel("persistent", model))
+	require.Empty(t, openai.GPT63ModelID("gpt-6.3-astra-persistent"))
+}
+
+func TestPersistentReasoningMultiplierSupport(t *testing.T) {
+	pricing := []ChannelModelPricing{{Models: []string{"gpt-6.3-astra"}, ReasoningEffortMultipliers: map[string]float64{ReasoningEffortPersistent: 2.5}}}
+	require.NoError(t, validateReasoningEffortMultipliers(pricing))
+	require.Equal(t, 2.5, reasoningEffortBillingMultiplier(ReasoningEffortPersistent, pricing[0].ReasoningEffortMultipliers))
 }
 
 func TestRequestedReasoningEffortContext(t *testing.T) {

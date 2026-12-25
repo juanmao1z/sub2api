@@ -1,0 +1,24 @@
+@keyframes home-marquee { from { transform: translate3d(0,0,0) } to { transform: translate3d(-50%,0,0) } }
+@keyframes auth-grid { from { background-position: 0 0 } to { background-position: 48px 48px } }
+@keyframes agreement-in { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: scale(1) } }
+@keyframes article-glide { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes search-modal-in { from { opacity: 0; transform: scale(.95) } to { opacity: 1; transform: scale(1) } }
+@keyframes veil { from { opacity: 0 } to { opacity: 1 } }
+@keyframes sheet { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes progress-slide { from { transform: translateX(-100%) } to { transform: translateX(100%) } }
+@keyframes toast-slide-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes theme-switch-fade-in { from { opacity: 0; transform: scale(.8) } to { opacity: 1; transform: scale(1) } }
+@keyframes collapsible-down { from { height: 0 } to { height: var(--radix-collapsible-content-height, auto) } }
+@keyframes collapsible-up { from { height: var(--radix-collapsible-content-height, auto) } to { height: 0 } }
+.page-enter-active { transition: opacity 95ms ease, transform 105ms var(--motion-ease-out) }
+.page-enter-from { opacity: 0; transform: translateY(3px) }
+.signal-tactile { transition: transform var(--motion-dur-fast) var(--motion-ease-out), color var(--motion-dur-fast), background-color var(--motion-dur-fast) }
+.signal-tactile:hover { transform: translateY(-2px) }
+.signal-tactile:active { transform: scale(.97) }
+.signal-tactile .signal-arrow { transition: transform var(--motion-dur-fast) var(--motion-ease-out) }
+.signal-tactile:hover .signal-arrow { transform: translateX(2px) }
+@media (hover:hover) { .home-marquee-track:hover { animation-play-state: paused } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .001ms !important; }
+  .signal-tactile:hover, .signal-tactile:active { transform: none }
+}

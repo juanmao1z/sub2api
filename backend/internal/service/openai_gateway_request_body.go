@@ -1201,27 +1201,36 @@ func (s *OpenAIGatewayService) replaceModelInResponseBody(body []byte, fromModel
 	return body
 }
 
-func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, requestedModel string) (value string, present bool) {
+func getOpenAIReasoningEffortFromReqBody(reqBody map[string]any, modelCandidates ...string) (value string, present bool) {
 	if reqBody == nil {
 		return "", false
 	}
-
-	if effort := latestResponsesInputEffortFromMap(reqBody, recognizedResponsesEffort(requestedModel)); effort != "" {
-		return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+	model, _ := reqBody["model"].(string)
+	normalizeModel := firstNonEmpty(modelCandidates...)
+	gpt63Candidates := append(append([]string(nil), modelCandidates...), model)
+	if effort := latestResponsesInputEffortFromMap(reqBody, recognizedResponsesEffort(gpt63Candidates...)); effort != "" {
+		if isGPT63PersistentEffortForCandidates(effort, gpt63Candidates...) {
+			return ReasoningEffortPersistent, true
+		}
+		return normalizeOpenAIReasoningEffortForModel(effort, normalizeModel), true
 	}
-
-	// Primary: reasoning.effort
 	if reasoning, ok := reqBody["reasoning"].(map[string]any); ok {
 		if effort, ok := reasoning["effort"].(string); ok {
-			return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+			if isGPT63PersistentEffortForCandidates(effort, gpt63Candidates...) {
+				return ReasoningEffortPersistent, true
+			}
+			return normalizeOpenAIReasoningEffortForModel(effort, normalizeModel), true
 		}
 	}
-
-	// Fallback: some clients may use a flat field.
 	if effort, ok := reqBody["reasoning_effort"].(string); ok {
-		return normalizeOpenAIReasoningEffortForModel(effort, requestedModel), true
+		if isGPT63PersistentEffortForCandidates(effort, gpt63Candidates...) {
+			return ReasoningEffortPersistent, true
+		}
+		return normalizeOpenAIReasoningEffortForModel(effort, normalizeModel), true
 	}
-
+	if isGPT63PublicPersistentMap(reqBody, modelCandidates...) {
+		return ReasoningEffortPersistent, true
+	}
 	return "", false
 }
 
@@ -2372,7 +2381,8 @@ func isOpenAICodexModel(model string) bool {
 
 func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidates ...string) *string {
 	model := firstNonEmpty(modelCandidates...)
-	_, reasoningEffort := latestResponsesInputEffort(view.body, recognizedResponsesEffort(model))
+	gpt63Candidates := append(append([]string(nil), modelCandidates...), view.Model)
+	_, reasoningEffort := latestResponsesInputEffort(view.body, recognizedResponsesEffort(gpt63Candidates...))
 	if reasoningEffort == "" {
 		reasoningEffort = view.ReasoningEffort
 	}
@@ -2380,13 +2390,18 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 		reasoningEffort = view.ReasoningEffortTop
 	}
 	if reasoningEffort != "" {
+		if isGPT63PersistentEffortForCandidates(reasoningEffort, gpt63Candidates...) {
+			return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+		}
 		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, model)
 		if normalized == "" {
 			return nil
 		}
 		return &normalized
 	}
-
+	if isGPT63PublicPersistentBody(view.body, modelCandidates...) {
+		return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+	}
 	value := deriveOpenAIReasoningEffortFromModelCandidates(modelCandidates)
 	if value == "" {
 		return nil
@@ -2400,7 +2415,9 @@ func extractOpenAIReasoningEffortFromView(view openAIRequestView, modelCandidate
 // normalizeCodexModel 会剥掉 upstreamModel 的 effort 后缀，只有原始模型名还留着。
 func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string) *string {
 	model := firstNonEmpty(modelCandidates...)
-	_, reasoningEffort := latestResponsesInputEffort(body, recognizedResponsesEffort(model))
+	bodyModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+	gpt63Candidates := append(append([]string(nil), modelCandidates...), bodyModel)
+	_, reasoningEffort := latestResponsesInputEffort(body, recognizedResponsesEffort(gpt63Candidates...))
 	if reasoningEffort == "" {
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning.effort").String())
 	}
@@ -2408,13 +2425,18 @@ func extractOpenAIReasoningEffortFromBody(body []byte, modelCandidates ...string
 		reasoningEffort = strings.TrimSpace(gjson.GetBytes(body, "reasoning_effort").String())
 	}
 	if reasoningEffort != "" {
+		if isGPT63PersistentEffortForCandidates(reasoningEffort, gpt63Candidates...) {
+			return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+		}
 		normalized := normalizeOpenAIReasoningEffortForModel(reasoningEffort, model)
 		if normalized == "" {
 			return nil
 		}
 		return &normalized
 	}
-
+	if isGPT63PublicPersistentBody(body, modelCandidates...) {
+		return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+	}
 	value := deriveOpenAIReasoningEffortFromModelCandidates(modelCandidates)
 	if value == "" {
 		return nil
@@ -2426,9 +2448,9 @@ const responsesConfigurationUpdate = "configuration_update"
 
 // The policy and forwarded usage must select the same turn. A trailing unknown
 // update cannot hide a recognized effort. Requested usage keeps the raw choice.
-func recognizedResponsesEffort(model string) func(string) bool {
+func recognizedResponsesEffort(candidates ...string) func(string) bool {
 	return func(effort string) bool {
-		return normalizeReasoningEffortMappingSource(effort) != "" || isGPT63PersistentEffort(model, effort)
+		return normalizeReasoningEffortMappingSource(effort) != "" || isGPT63PersistentEffortForCandidates(effort, candidates...)
 	}
 }
 
@@ -2528,7 +2550,14 @@ func CanonicalRequestedReasoningEffortWithFields(body []byte, reasoningEffort, r
 		raw = strings.TrimSpace(outputConfigEffort)
 	}
 	if raw != "" {
+		gpt63Candidates := append(append([]string(nil), modelCandidates...), strings.TrimSpace(gjson.GetBytes(body, "model").String()))
+		if isGPT63PersistentEffortForCandidates(raw, gpt63Candidates...) {
+			return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+		}
 		return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
+	}
+	if isGPT63PublicPersistentBody(body, modelCandidates...) {
+		return optionalTrimmedStringPtr(ReasoningEffortPersistent)
 	}
 	for _, model := range modelCandidates {
 		if value := canonicalReasoningEffortFromModelSuffix(model); value != "" {
@@ -2543,8 +2572,16 @@ func CanonicalRequestedReasoningEffortWithFields(body []byte, reasoningEffort, r
 // Empty or unknown values return nil. "max" is preserved even for models that
 // later persist "xhigh".
 func CanonicalRequestedReasoningEffort(body []byte, modelCandidates ...string) *string {
+	bodyModel := strings.TrimSpace(gjson.GetBytes(body, "model").String())
+	gpt63Candidates := append(append([]string(nil), modelCandidates...), bodyModel)
 	if raw := explicitRequestedReasoningEffortFromBody(body); raw != "" {
+		if isGPT63PersistentEffortForCandidates(raw, gpt63Candidates...) {
+			return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+		}
 		return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
+	}
+	if isGPT63PublicPersistentBody(body, modelCandidates...) {
+		return optionalTrimmedStringPtr(ReasoningEffortPersistent)
 	}
 	for _, model := range modelCandidates {
 		if value := canonicalReasoningEffortFromModelSuffix(model); value != "" {
@@ -3473,7 +3510,7 @@ func getOpenAIRequestBodyMap(_ *gin.Context, body []byte) (map[string]any, error
 
 // extractOpenAIReasoningEffort 的模型候选语义同 extractOpenAIReasoningEffortFromBody。
 func extractOpenAIReasoningEffort(reqBody map[string]any, modelCandidates ...string) *string {
-	if value, present := getOpenAIReasoningEffortFromReqBody(reqBody, firstNonEmpty(modelCandidates...)); present {
+	if value, present := getOpenAIReasoningEffortFromReqBody(reqBody, modelCandidates...); present {
 		if value == "" {
 			return nil
 		}
@@ -3506,7 +3543,15 @@ func CanonicalRequestedReasoningEffortFromReqBody(reqBody map[string]any, modelC
 		raw = latest
 	}
 	if raw != "" {
+		model, _ := reqBody["model"].(string)
+		gpt63Candidates := append(append([]string(nil), modelCandidates...), model)
+		if isGPT63PersistentEffortForCandidates(raw, gpt63Candidates...) {
+			return optionalTrimmedStringPtr(ReasoningEffortPersistent)
+		}
 		return optionalTrimmedStringPtr(normalizeReasoningEffortMappingSource(raw))
+	}
+	if isGPT63PublicPersistentMap(reqBody, modelCandidates...) {
+		return optionalTrimmedStringPtr(ReasoningEffortPersistent)
 	}
 	return CanonicalRequestedReasoningEffort(nil, modelCandidates...)
 }

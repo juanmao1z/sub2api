@@ -1,0 +1,113 @@
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+import CcSwitchSimulator from '../CcSwitchSimulator.vue'
+
+enableAutoUnmount(afterEach)
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function renderSimulator() {
+  const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh: {}, en: {} } })
+  const wrapper = mount(CcSwitchSimulator, { attachTo: document.body, global: { plugins: [i18n] } })
+  const item = (name: string) => wrapper.get(`[data-testid="demo-${name}"]`)
+  const click = (name: string) => item(name).trigger('click')
+  return { wrapper, i18n, item, click }
+}
+
+describe('CcSwitchSimulator', () => {
+  it('keeps the simulator controls inside the window, isolated from the fixed app sidebar', async () => {
+    const { wrapper, item } = renderSimulator()
+    const sidebar = wrapper.get('[data-testid="ccs-demo-app-window"] > .ccs-sim-sidebar')
+    expect(sidebar.element.contains(item('sidebar-app-claude').element)).toBe(true)
+    expect(wrapper.find('.sidebar, [class^="sidebar-"], [class*=" sidebar-"]').exists()).toBe(false)
+    await sidebar.get('[aria-label="收起侧栏"]').trigger('click')
+    expect(sidebar.classes()).toContain('collapsed')
+    expect(sidebar.classes()).not.toContain('sidebar')
+  })
+
+  it('exposes localized keyboard tabs, a collapsible sidebar and a local demo notice', async () => {
+    const { wrapper, item, i18n } = renderSimulator()
+    expect(wrapper.text()).toContain('本地模拟')
+    expect(wrapper.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['供应商切换', '路由与聚合', '用量统计'])
+    await wrapper.get('[aria-label="收起侧栏"]').trigger('click')
+    expect(wrapper.get('[aria-label="展开侧栏"]').attributes('aria-expanded')).toBe('false')
+    await wrapper.get('[aria-label="展开侧栏"]').trigger('click')
+    expect(wrapper.get('[aria-label="收起侧栏"]').attributes('aria-expanded')).toBe('true')
+    await item('scene-tab-provider').trigger('keydown', { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(item('scene-tab-stats').element)
+    expect(item('scene-tab-stats').attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('[role="tabpanel"]').attributes('aria-labelledby')).toBe(item('scene-tab-stats').attributes('id'))
+    await item('scene-tab-stats').trigger('keydown', { key: 'Home' })
+    expect(item('scene-tab-provider').attributes('tabindex')).toBe('0')
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    expect(wrapper.text()).toContain('Local simulation')
+    expect(item('scene-tab-proxy').text()).toBe('Routing & aggregation')
+    expect(item('simulate').text()).toBe('Simulate request')
+  })
+
+  it('keeps separate provider choices by application and connection mode', async () => {
+    const { wrapper, item, click } = renderSimulator()
+    expect(item('path').text()).toContain('Anthropic')
+    await click('provider-b')
+    expect(item('path').text()).toContain('示例网关 B')
+    expect(item('path').text()).not.toContain('CC Switch')
+    await click('scene-tab-proxy')
+    expect(item('mode-tab-route').attributes('aria-pressed')).toBe('true')
+    expect(item('path').text()).toContain('CC Switch')
+    await click('provider-native')
+    await click('mode-tab-stack')
+    await click('provider-a')
+    expect(item('path').text()).toContain('demo-a')
+    await click('sidebar-app-codex')
+    expect(item('path').text()).toContain('OpenAI')
+    await click('sidebar-app-gemini')
+    expect(item('path').text()).toContain('Google')
+    expect(wrapper.find('[data-testid="demo-mode-tab-stack"]').exists()).toBe(false)
+    await click('sidebar-app-claude')
+    expect(item('mode-tab-stack').attributes('aria-pressed')).toBe('true')
+    expect(item('provider-a').attributes('aria-pressed')).toBe('true')
+    await click('mode-tab-route')
+    expect(item('path').text()).toContain('Anthropic')
+    await click('scene-tab-provider')
+    expect(item('provider-b').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('counts only local simulations, grouped by app, mode and destination, and resets in isolation', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const open = vi.spyOn(XMLHttpRequest.prototype, 'open')
+    const { wrapper, item, click } = renderSimulator()
+    const total = () => wrapper.get('[role="status"] b').text()
+    expect(total()).toBe('0')
+    await click('simulate')
+    await click('scene-tab-proxy')
+    await click('simulate')
+    await click('simulate')
+    await click('mode-tab-stack')
+    await click('provider-b')
+    await click('simulate')
+    await click('sidebar-usage')
+    expect(total()).toBe('4')
+    expect(item('count-direct').text()).toBe('1')
+    expect(item('count-route').text()).toBe('2')
+    expect(item('count-stack').text()).toBe('1')
+    expect(wrapper.findAll('progress').map(bar => bar.attributes('value'))).toEqual(['1', '2', '1'])
+    await click('sidebar-app-codex')
+    expect(total()).toBe('0')
+    await click('simulate')
+    expect(total()).toBe('1')
+    await wrapper.get('[role="tabpanel"] button').trigger('click')
+    expect(total()).toBe('0')
+    await click('sidebar-app-claude')
+    expect(total()).toBe('4')
+    expect(fetch).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+    expect(wrapper.find('input, a, iframe, form').exists()).toBe(false)
+    expect(renderSimulator().wrapper.get('[role="status"] b').text()).toBe('0')
+  })
+})

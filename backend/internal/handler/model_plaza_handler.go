@@ -65,6 +65,7 @@ type modelPlazaTimePricing struct {
 
 // modelPlazaModel 广场模型条目：实收口径展示定价（白名单形态）+ 官方参考价。
 type modelPlazaModel struct {
+	*service.PlazaCapabilities
 	Name            string                     `json:"name"`
 	Platform        string                     `json:"platform"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
@@ -104,6 +105,7 @@ type modelPlazaGroup struct {
 type modelPlazaResponse struct {
 	Description string            `json:"description"`
 	Groups      []modelPlazaGroup `json:"groups"`
+	HomePrices  []homeModelPrice  `json:"home_prices"`
 }
 
 // Get 返回模型广场数据。
@@ -159,6 +161,7 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	response.Success(c, modelPlazaResponse{
 		Description: rt.Description,
 		Groups:      out,
+		HomePrices:  homeModelPrices(out),
 	})
 }
 
@@ -203,12 +206,13 @@ func toModelPlazaGroupDTO(g *service.PlazaGroup, userRates map[int64]float64) mo
 	for i := range g.Models {
 		m := &g.Models[i]
 		models = append(models, modelPlazaModel{
-			Name:             m.Name,
-			Platform:         m.Platform,
-			Pricing:          toUserPricing(m.Pricing),
-			OfficialPricing:  toModelPlazaOfficialPricing(m.OfficialPricing),
-			LongContextBasis: string(m.LongContextBasis),
-			TimePricing:      toModelPlazaTimePricing(m.TimePricing),
+			PlazaCapabilities: m.Capabilities,
+			Name:              m.Name,
+			Platform:          m.Platform,
+			Pricing:           toUserPricing(m.Pricing),
+			OfficialPricing:   toModelPlazaOfficialPricing(m.OfficialPricing),
+			LongContextBasis:  string(m.LongContextBasis),
+			TimePricing:       toModelPlazaTimePricing(m.TimePricing),
 		})
 	}
 	dto := modelPlazaGroup{

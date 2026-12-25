@@ -1,0 +1,83 @@
+/* Scope legacy utilities to admin pages, including their body-teleported dialogs. */
+:where(.signal-admin main, body:has(.signal-admin) [role="dialog"]) {
+  color: var(--ui-text);
+  accent-color: var(--ui-primary);
+}
+.console-signal.signal-admin main :is(.card,.stat-card,.table-container,.admin-panel),
+body:has(.signal-admin) [role="dialog"] .card {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+body:has(.signal-admin) :is(.modal-content,.modal-dialog) {
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--app-shadow-dialog);
+}
+body:has(.signal-admin) :is(.modal-header,.modal-body,.modal-footer) { border-color: var(--ui-border); }
+body:has(.signal-admin) .modal-footer { background: var(--ui-bg-muted); }
+body:has(.signal-admin) :is(.btn,.tab,.settings-tab,.input,.admin-link) {
+  transition: color var(--motion-dur-fast) var(--motion-ease-out), background-color var(--motion-dur-fast) var(--motion-ease-out), border-color var(--motion-dur-fast) var(--motion-ease-out);
+}
+body:has(.signal-admin) :is(.btn,.input,.tabs,.settings-tabs) { border-radius: var(--radius-control); }
+body:has(.signal-admin) :is(.tab,.settings-tab) { border-radius: var(--radius-chip); }
+body:has(.signal-admin) .badge { border-radius: var(--radius-pill); }
+body:has(.signal-admin) :is(.btn-secondary,.input,.dropdown,.table-container) {
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  border-color: var(--ui-border);
+  box-shadow: none;
+}
+body:has(.signal-admin) :is(.tabs,.settings-tabs,.table-container thead,.table-container th) {
+  background: var(--ui-bg-muted);
+  color: var(--ui-text-muted);
+}
+body:has(.signal-admin) :is(.btn-primary,.tab-active,.settings-tab[aria-selected="true"],.admin-toolbar [aria-current="page"]) {
+  color: var(--signal-on-accent);
+  background: var(--signal-command);
+  border-color: var(--signal-command);
+  box-shadow: none;
+}
+body:has(.signal-admin) .btn-primary:hover:not(:disabled) { background: var(--signal-command-hover); }
+body:has(.signal-admin) :is(.btn-secondary:not([aria-current]),.btn-ghost,.admin-link,.tab:not(.tab-active),.table-container tbody tr):hover {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+}
+body:has(.signal-admin) .input:focus { border-color: var(--ui-text-muted); box-shadow: 0 0 0 2px var(--ui-bg-accented); }
+body:has(.signal-admin) .btn:active:not(:disabled) { opacity: .82; }
+body:has(.signal-admin) :is(.table-container tr,.table-container td,.table-container th) { border-color: var(--ui-border); }
+body:has(.signal-admin) .dropdown { box-shadow: var(--app-shadow-popover); }
+.admin-workspace { display: grid; gap: 1.25rem; grid-template-columns: minmax(0,1fr); font-size: .875rem; }
+.admin-toolbar,.admin-link { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; overflow-wrap: anywhere; }
+.admin-link { justify-content: space-between; padding: 1rem 1.25rem; }
+.admin-muted,.admin-link span { color: var(--ui-text-muted); }
+.admin-warning { color: var(--ui-error); }
+.admin-grid { width: 100%; text-align: start; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-grid :is(th,td) { text-align: start; padding: .8rem 1rem; }
+.admin-grid tr + tr { border-top: 1px solid var(--ui-border); }
+@media (prefers-reduced-motion: reduce) {
+  body:has(.signal-admin) :is(.btn,.tab,.input,.settings-tab,.admin-link) { transition: none; }
+}
+
+/* Map pre-existing utility-based panels and nested modal content to the same palette.
+   Leave semantic status, platform and chart colours intact. */
+body:has(.signal-admin) :is(main,.modal-content) :is(.text-primary-500,.text-primary-600,.text-primary-700,.text-primary-800) { color: var(--ui-primary); }
+body:has(.signal-admin) :is(.bg-primary-50,.bg-primary-100,.hover\:bg-primary-50:hover,.hover\:bg-primary-100:hover) { background-color: var(--ui-bg-muted); }
+body:has(.signal-admin) :is(.bg-primary-500,.bg-primary-600,.bg-primary-700) { background-color: var(--signal-command); color: var(--signal-on-accent); }
+body:has(.signal-admin) :is(.bg-primary-500,.bg-primary-600,.bg-primary-700):hover { background-color: var(--signal-command-hover); }
+body:has(.signal-admin) :is(.border-primary-500,.border-primary-600,.border-primary-700) { border-color: var(--ui-primary); }
+body:has(.signal-admin) :is(.focus\:ring-primary-500:focus,.ring-primary-500) { --tw-ring-color: var(--ui-text-muted); }
+body:has(.signal-admin) :is(.focus\:border-primary-500:focus,.hover\:border-primary-500:hover) { border-color: var(--ui-text-muted); }
+.dark body:has(.signal-admin) :is(.dark\:bg-dark-900,.dark\:bg-dark-950,.dark\:bg-gray-900) { background-color: var(--app-page-bg); }
+.dark body:has(.signal-admin) :is(.dark\:bg-dark-800,.dark\:bg-gray-800) { background-color: var(--ui-bg); }
+.dark body:has(.signal-admin) :is(.dark\:bg-dark-700,.dark\:bg-gray-700,.dark\:bg-dark-800\/50,.dark\:bg-dark-900\/50) { background-color: var(--ui-bg-muted); }
+.dark body:has(.signal-admin) :is(.dark\:bg-dark-600,.dark\:bg-dark-700\/50,.dark\:hover\:bg-dark-700:hover,.dark\:hover\:bg-dark-800:hover) { background-color: var(--ui-bg-elevated); }
+.dark body:has(.signal-admin) :is(.dark\:bg-dark-500,.dark\:hover\:bg-dark-600:hover) { background-color: var(--ui-bg-accented); }
+.dark body:has(.signal-admin) :is(.dark\:border-dark-600,.dark\:border-dark-700,.dark\:border-gray-700,.dark\:border-dark-800) { border-color: var(--ui-border); }
+.dark body:has(.signal-admin) :is(.dark\:text-gray-400,.dark\:text-dark-400,.dark\:text-gray-500) { color: var(--ui-text-muted); }
+.dark body:has(.signal-admin) :is(.dark\:text-gray-300,.dark\:text-dark-300) { color: var(--ui-text); }
+.dark body:has(.signal-admin) :is(.dark\:text-primary-300,.dark\:text-primary-400,.dark\:text-primary-500) { color: var(--ui-primary); }
+.dark body:has(.signal-admin) :is(.dark\:bg-primary-900\/20,.dark\:bg-primary-900\/30,.dark\:hover\:bg-primary-900\/30:hover) { background-color: var(--ui-bg-elevated); }
+.dark body:has(.signal-admin) button.bg-primary-500 > span.bg-white { background: var(--signal-on-accent); }

@@ -122,6 +122,9 @@ func (s *OpenAIGatewayService) forwardAsRawChatCompletionsWithStartTime(
 		return nil, policyErr
 	} else if changed {
 		upstreamBody = cappedBody
+		if c != nil && c.Request != nil && RequestedReasoningEffortFromContext(c.Request.Context()) == nil {
+			c.Request = c.Request.WithContext(WithRequestedReasoningEffort(c.Request.Context(), ReasoningEffortPersistent))
+		}
 	}
 
 	// 4. Apply OpenAI fast policy on the CC body

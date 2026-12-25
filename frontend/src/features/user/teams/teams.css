@@ -1,0 +1,34 @@
+.teams-page, .team-form { min-width: 0; font-size: .875rem; color: var(--ui-text); overflow-wrap: anywhere; }
+.teams-page .surface-card { min-width: 0; border: 1px solid var(--ui-border); border-radius: var(--radius-card); background: var(--ui-bg); }
+.teams-page .team-row, .team-form .team-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.teams-page .team-title { font-weight: 600; color: var(--ui-text-highlighted); font-size: 1rem; }
+:is(.teams-page, .team-form) .team-muted { color: var(--ui-text-muted); }
+:is(.teams-page, .team-form) .team-danger { color: var(--ui-error); }
+.teams-page .team-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-control); background: var(--ui-bg-muted); color: var(--ui-text-highlighted); }
+.teams-page .team-pill { background: var(--ui-bg-muted); border-radius: var(--radius-pill); font-size: .75rem; padding: .25rem .625rem; white-space: nowrap; }
+.teams-page .team-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .5rem; }
+.teams-page .team-metrics div { min-width: 0; padding: .75rem; background: var(--ui-bg-muted); border-radius: var(--radius-control); }
+.teams-page dt { color: var(--ui-text-muted); font-size: .75rem; }
+.teams-page dd { margin-top: .375rem; color: var(--ui-text-highlighted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.teams-page .team-state { padding: 2.5rem 1rem; color: var(--ui-text-muted); text-align: center; }
+.teams-page .team-scroll { overflow-x: auto; border-radius: inherit; }
+.teams-page table { width: 100%; font-size: .8125rem; font-variant-numeric: tabular-nums; text-align: left; }
+.teams-page th, .teams-page td { padding: .875rem 1rem; white-space: nowrap; }
+.teams-page th { font-size: .75rem; font-weight: 500; color: var(--ui-text-muted); background: var(--ui-bg-muted); }
+.teams-page td { border-top: 1px solid var(--ui-border); }
+.teams-page td .wrap-anywhere { display: block; min-width: 7rem; max-width: 13rem; white-space: normal; overflow-wrap: anywhere; }
+.teams-page table button { font-weight: 500; padding-block: .35rem; }
+.teams-page table button:hover { text-decoration: underline; }
+.teams-page table button + button { margin-left: .75rem; }
+.teams-page tbody tr:hover { background: var(--ui-bg-muted); }
+.team-form label { display: grid; gap: .375rem; min-width: 0; font-size: .8125rem; }
+.team-form :is(input, textarea, select).input, .teams-page .input { border-radius: var(--radius-control); background: var(--ui-bg); color: var(--ui-text); border: 1px solid var(--ui-border-accented); min-width: 0; }
+.team-form .team-fields { display: grid; gap: 1rem; grid-template-columns: repeat(2, minmax(0,1fr)); }
+:is(.teams-page, .team-form) .btn { min-height: 36px; border-radius: var(--radius-control); }
+:is(.teams-page, .team-form) .btn-primary { background: var(--ui-primary); color: var(--ui-text-inverted); box-shadow: none; }
+:is(.teams-page, .team-form) .btn-primary:hover { background: var(--signal-command-hover); }
+@media(max-width:639px) {
+  :is(.teams-page, .team-form) :is(.btn, .input) { min-height: 44px; }
+  .team-form .team-fields { grid-template-columns: minmax(0, 1fr); }
+  .teams-page .team-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}

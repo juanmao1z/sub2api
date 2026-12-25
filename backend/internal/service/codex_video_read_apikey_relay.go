@@ -154,6 +154,9 @@ func (s *OpenAIGatewayService) prepareOpenAIAPIKeyVideoReadPayload(
 		return nil, "", nil, nil, "", policyErr
 	} else if changed {
 		working = cappedBody
+		if RequestedReasoningEffortFromContext(ctx) == nil {
+			ctx = WithRequestedReasoningEffort(ctx, ReasoningEffortPersistent)
+		}
 	}
 
 	updatedBody, policyErr := s.applyOpenAIFastPolicyToBody(ctx, account, policyModel, working)
@@ -494,6 +497,9 @@ func (s *OpenAIGatewayService) forwardOpenAIAPIKeyVideoRead(
 	preparedTemplateBody, promptCacheKey, serviceTier, reasoningEffort, finalModel, prepErr := s.prepareOpenAIAPIKeyVideoReadPayload(
 		ctx, account, body, forwardInputModel, billingModel, upstreamModel,
 	)
+	if requested := RequestedReasoningEffortFromContext(ctx); requested != nil && c != nil && c.Request != nil && RequestedReasoningEffortFromContext(c.Request.Context()) == nil {
+		c.Request = c.Request.WithContext(WithRequestedReasoningEffort(c.Request.Context(), *requested))
+	}
 	if prepErr != nil {
 		var fastBlockedErr *OpenAIFastBlockedError
 		if errors.As(prepErr, &fastBlockedErr) {

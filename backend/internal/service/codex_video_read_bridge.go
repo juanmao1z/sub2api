@@ -1491,6 +1491,9 @@ func (s *OpenAIGatewayService) prepareOpenAIVideoTurnPayload(
 		return nil, "", nil, nil, policyErr
 	} else if changed {
 		preparedBody = cappedBody
+		if c != nil && c.Request != nil && RequestedReasoningEffortFromContext(c.Request.Context()) == nil {
+			c.Request = c.Request.WithContext(WithRequestedReasoningEffort(c.Request.Context(), ReasoningEffortPersistent))
+		}
 	}
 
 	promptCacheKey := strings.TrimSpace(clientPromptCacheKey)
