@@ -834,7 +834,7 @@ func adminUpstreamReasoningEffort(l *service.UsageLog) *string {
 		return nil
 	}
 	requested := userFacingReasoningEffort(l)
-	if requested != nil && service.CanonicalRecordedReasoningEffortEqual(*requested, forwarded) {
+	if requested != nil && service.ReasoningEffortValuesEqual(*requested, forwarded) {
 		return nil
 	}
 	return &forwarded

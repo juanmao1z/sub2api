@@ -941,12 +941,12 @@
                 </div>
                 <Toggle v-model="configForm.auto_ban_enabled" />
               </div>
-              <div class="flex items-center justify-between rounded-lg border border-gray-100 p-4 dark:border-dark-700 lg:col-span-2">
-                <div>
-                  <p class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.riskControl.cyberPolicyExcludeBan') }}</p>
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.cyberPolicyExcludeBanHint') }}</p>
+              <div class="flex items-center justify-between gap-4 rounded-lg border border-[var(--ui-border)] p-4 lg:col-span-2">
+                <div class="min-w-0 break-words">
+                  <p id="exclude-refusals-label" class="text-sm font-medium text-[var(--ui-text-highlighted)]">{{ t('admin.riskControl.cyberPolicyExcludeBan') }}</p>
+                  <p id="exclude-refusals-hint" class="mt-1 text-xs leading-relaxed text-[var(--ui-text-muted)]">{{ t('admin.riskControl.cyberPolicyExcludeBanHint') }}</p>
                 </div>
-                <Toggle v-model="configForm.cyber_policy_exclude_from_ban_count" />
+                <Toggle v-model="configForm.cyber_policy_exclude_from_ban_count" aria-labelledby="exclude-refusals-label" aria-describedby="exclude-refusals-hint" />
               </div>
               <div>
                 <label class="input-label">{{ t('admin.riskControl.banThreshold') }}</label>
@@ -2313,9 +2313,15 @@ function resultLabel(row: ContentModerationLog): string {
 }
 
 function resultBadgeClass(row: ContentModerationLog): string {
-  if (row.action === 'block' || row.action === 'keyword_block' || row.action === 'cyber_policy' || row.action === 'claude_safeguard') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
-  // image_safety / openai_safety store the upstream rejection in `error`; they are log-only hits, not audit failures.
-  if (row.action === 'image_safety' || row.action === 'openai_safety') return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
+  if (row.action === 'block' || row.action === 'keyword_block') return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+  // image_safety stores the upstream image rejection in `error`; it is always log-only evidence and never counts toward auto-ban.
+  if (row.action === 'image_safety') return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
+  if (row.action === 'cyber_policy' || row.action === 'claude_safeguard' || row.action === 'openai_safety') {
+    if (row.mode === 'risk_control_log_only' || row.mode === 'cyber_log_only') {
+      return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
+    }
+    return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+  }
   if (row.action === 'error' || row.error) return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'
   if (row.flagged) return 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300'
   return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'

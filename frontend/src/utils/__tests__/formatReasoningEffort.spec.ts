@@ -30,10 +30,12 @@ describe('formatReasoningEffortMapping', () => {
 })
 
 describe('reasoningEffortValuesEqual', () => {
-  it('treats x-high aliases as equal', () => {
+  it('normalizes aliases and casing but distinguishes different effort levels', () => {
     expect(reasoningEffortValuesEqual('x-high', 'xhigh')).toBe(true)
     expect(reasoningEffortValuesEqual('persistent', 'PERSISTENT')).toBe(true)
     expect(reasoningEffortValuesEqual('persistent', 'max')).toBe(false)
+    expect(reasoningEffortValuesEqual('persistent', 'Persistent')).toBe(true)
     expect(reasoningEffortValuesEqual('max', 'xhigh')).toBe(false)
+    expect(reasoningEffortValuesEqual('none', 'persistent')).toBe(false)
   })
 })

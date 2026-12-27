@@ -261,7 +261,12 @@ describe('usage reasoning effort page display', () => {
 
   it('user usage page displays Persistent without leaking upstream High', async () => {
     userQuery.mockResolvedValue({
-      items: [{ ...userMappedLog, request_id: 'req-user-persistent', reasoning_effort: 'persistent' }],
+      items: [{
+        ...userMappedLog,
+        request_id: 'req-user-persistent',
+        model: 'gpt-6.3-astra',
+        reasoning_effort: 'persistent',
+      }],
       total: 1,
       pages: 1,
     })
@@ -272,13 +277,22 @@ describe('usage reasoning effort page display', () => {
     await flushPromises()
 
     const cell = reasoningCellText(wrapper)
-    expect(cell).toContain('Persistent')
-    expect(cell).not.toContain('High')
-    expect(cell).not.toContain('↳')
-    expect(wrapper.text()).not.toContain('XHigh')
+    expect(cell).toBe('Persistent')
+    expect(wrapper.text()).not.toContain('High')
   })
 
-  it('admin usage page shows requested and mapped effort after the column is enabled', async () => {
+  it.each([
+    { model: 'gpt-5.4', requested: 'max', upstream: 'xhigh', label: 'Max', mapped: 'XHigh' },
+    { model: 'gpt-5.4', requested: 'high', upstream: null, label: 'High', mapped: null },
+    { model: 'gpt-6.3-astra', requested: 'persistent', upstream: null, label: 'Persistent', mapped: null },
+    { model: 'gpt-6.3-astra', requested: 'persistent', upstream: 'high', label: 'Persistent', mapped: 'High' },
+  ])('admin usage shows $requested with upstream $upstream after enabling the column', async ({ model, requested, upstream, label, mapped }) => {
+    adminList.mockResolvedValue({
+      items: [{ ...adminMappedLog, model, reasoning_effort: requested, upstream_reasoning_effort: upstream }],
+      total: 1,
+      pages: 1,
+    })
+
     const wrapper = mount(AdminUsageView, {
       global: {
         stubs: {
@@ -296,92 +310,17 @@ describe('usage reasoning effort page display', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="reasoning-effort-cell"]').exists()).toBe(false)
-
     await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
     await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
     await flushPromises()
 
     const cell = reasoningCellText(wrapper)
-    expect(cell).toContain('Max')
-    expect(cell).toContain('XHigh')
-    expect(cell).toContain('↳')
+    if (mapped) {
+      expect(cell).toContain(label)
+      expect(cell).toContain(mapped)
+      expect(cell).toContain('↳')
+    } else {
+      expect(cell).toBe(label)
+    }
   })
-
-  it('admin usage page shows a single value when reasoning effort was not mapped', async () => {
-    adminList.mockResolvedValue({
-      items: [{ ...adminMappedLog, request_id: 'req-admin-plain', reasoning_effort: 'high', upstream_reasoning_effort: null }],
-      total: 1,
-      pages: 1,
-    })
-
-    const wrapper = mount(AdminUsageView, {
-      global: {
-        stubs: {
-          ...sharedPageStubs,
-          UsageFilters: adminFiltersStub,
-          UsageExportProgress: true,
-          UsageCleanupDialog: true,
-          UserBalanceHistoryModal: true,
-          UserTokenRanking: true,
-          OpsErrorLogTable: true,
-          OpsErrorDetailModal: true,
-        },
-      },
-    })
-    await flushPromises()
-
-    await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
-    await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
-    await flushPromises()
-
-    const cell = reasoningCellText(wrapper)
-    expect(cell).toContain('High')
-    expect(cell).not.toContain('↳')
-  })
-
-  it('admin usage page shows a single Persistent value when unmapped', async () => {
-    adminList.mockResolvedValue({
-      items: [{ ...adminMappedLog, request_id: 'req-admin-persistent', reasoning_effort: 'persistent', upstream_reasoning_effort: null }],
-      total: 1,
-      pages: 1,
-    })
-
-    const wrapper = mount(AdminUsageView, {
-      global: {
-        stubs: {
-          ...sharedPageStubs,
-          UsageFilters: adminFiltersStub,
-          UsageExportProgress: true,
-          UsageCleanupDialog: true,
-          UserBalanceHistoryModal: true,
-          UserTokenRanking: true,
-          OpsErrorLogTable: true,
-          OpsErrorDetailModal: true,
-        },
-      },
-    })
-    await flushPromises()
-
-    await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
-    await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
-    await flushPromises()
-
-    const cell = reasoningCellText(wrapper)
-    expect(cell).toContain('Persistent')
-    expect(cell).not.toContain('↳')
-  })
-
-  it('admin usage page shows Persistent and mapped High when downgraded', async () => {
-    adminList.mockResolvedValue({ items: [{ ...adminMappedLog, request_id: 'req-admin-persistent-downgraded', reasoning_effort: 'persistent', upstream_reasoning_effort: 'high' }], total: 1, pages: 1 })
-    const wrapper = mount(AdminUsageView, { global: { stubs: { ...sharedPageStubs, UsageFilters: adminFiltersStub, UsageExportProgress: true, UsageCleanupDialog: true, UserBalanceHistoryModal: true, UserTokenRanking: true, OpsErrorLogTable: true, OpsErrorDetailModal: true } } })
-    await flushPromises()
-    await wrapper.get('[data-testid="usage-column-settings"]').trigger('click')
-    await wrapper.get('[data-testid="usage-column-toggle-reasoning_effort"]').trigger('click')
-    await flushPromises()
-    const cell = reasoningCellText(wrapper)
-    expect(cell).toContain('Persistent')
-    expect(cell).toContain('High')
-    expect(cell).toContain('↳')
-  })
-
 })

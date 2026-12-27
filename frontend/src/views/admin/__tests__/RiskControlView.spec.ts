@@ -302,15 +302,22 @@ describe('admin RiskControlView', () => {
       endpoint: '/v1/responses',
       provider: 'openai',
       model: 'gpt-5.4',
-      mode: 'risk_control_log_only',
+      mode: 'post_upstream',
       action: 'openai_safety',
       highest_category: 'openai_safety:invalid_prompt',
       input_excerpt: 'flagged reasoning prompt',
       error: 'upstream_status=400 code=invalid_prompt\nYour prompt was flagged as potentially violating our usage policy.',
-      violation_count: 0,
-      email_sent: false,
+      violation_count: 2,
+      email_sent: true,
     }
-    listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow], total: 2, page: 1, page_size: 20, pages: 1 })
+    const excludedRow: ContentModerationLog = {
+      ...oaiSafetyRow,
+      id: 13,
+      request_id: 'req-oai-excluded',
+      mode: 'risk_control_log_only',
+      violation_count: 0,
+    }
+    listLogs.mockResolvedValue({ items: [safeguardRow, oaiSafetyRow, excludedRow], total: 3, page: 1, page_size: 20, pages: 1 })
     const wrapper = mount(RiskControlView, { global: { stubs: { AppLayout: AppLayoutStub, BaseDialog: BaseDialogStub, Icon: true, Select: true, Toggle: true, Pagination: true, ModelWhitelistSelector: ModelWhitelistSelectorStub, ProxySelector: true } } })
     await flushPromises()
 
@@ -318,9 +325,10 @@ describe('admin RiskControlView', () => {
     expect(sgBadge).toBeDefined()
     expect(sgBadge!.classes()).toContain('bg-red-100')
 
-    const oaiBadge = wrapper.findAll('span.rounded-md').find((el) => el.text() === 'admin.riskControl.action.openaiSafety')
-    expect(oaiBadge).toBeDefined()
-    expect(oaiBadge!.classes()).toContain('bg-pink-100')
+    const oaiBadges = wrapper.findAll('span.rounded-md').filter((el) => el.text() === 'admin.riskControl.action.openaiSafety')
+    expect(oaiBadges).toHaveLength(2)
+    expect(oaiBadges[0].classes()).toEqual(expect.arrayContaining(['bg-red-100', 'dark:text-red-300']))
+    expect(oaiBadges[1].classes()).toEqual(expect.arrayContaining(['bg-pink-100', 'dark:text-pink-300']))
 
     await findButtonByText(wrapper, 'audit https://target.example.com/api/login').trigger('click')
     await flushPromises()
