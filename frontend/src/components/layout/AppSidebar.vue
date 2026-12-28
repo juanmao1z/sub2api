@@ -758,8 +758,6 @@ function adminSections(): Section[] {
           path: 'admin-telemetry', label: t('shell.adminTelemetry'), icon: makeIcon('chartBar'), expandOnly: true,
           children: [
             usage,
-            { path: '/admin/traffic', label: t('adminConsole.traffic'), icon: makeIcon('trendingUp') },
-            { path: '/admin/connections', label: t('adminConsole.connections'), icon: makeIcon('link') },
             { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: makeIcon('document'), hideInSimpleMode: true },
           ]
         }
