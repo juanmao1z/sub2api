@@ -145,6 +145,7 @@ func provideCleanup(
 	channelMonitorV2Aggregator *service.ChannelMonitorV2Aggregator,
 	quotaFlusher *service.UserPlatformQuotaUsageFlusher,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
+	modelWhitelistAutoSync *service.ModelWhitelistAutoSyncService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
 	opencodeGoUsage *service.OpenCodeGoUsageService,
 	auditLog *service.AuditLogService,
@@ -199,6 +200,7 @@ func provideCleanup(
 		channelMonitorV2Aggregator,
 		quotaFlusher,
 		upstreamBillingProbe,
+		modelWhitelistAutoSync,
 		ollamaCloudUsage,
 		opencodeGoUsage,
 		auditLog,
@@ -255,6 +257,7 @@ func provideAppLifecycle(
 	channelMonitorV2Aggregator *service.ChannelMonitorV2Aggregator,
 	quotaFlusher *service.UserPlatformQuotaUsageFlusher,
 	upstreamBillingProbe *service.UpstreamBillingProbeService,
+	modelWhitelistAutoSync *service.ModelWhitelistAutoSyncService,
 	ollamaCloudUsage *service.OllamaCloudUsageService,
 	opencodeGoUsage *service.OpenCodeGoUsageService,
 	auditLog *service.AuditLogService,
@@ -410,6 +413,12 @@ func provideAppLifecycle(
 		{"UpstreamBillingProbeService", func() error {
 			if upstreamBillingProbe != nil {
 				upstreamBillingProbe.Stop()
+			}
+			return nil
+		}},
+		{"ModelWhitelistAutoSyncService", func() error {
+			if modelWhitelistAutoSync != nil {
+				modelWhitelistAutoSync.Stop()
 			}
 			return nil
 		}},
